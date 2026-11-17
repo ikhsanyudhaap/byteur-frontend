@@ -7,20 +7,27 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+// Surface hierarchy ported from CalcEI's theme (its light/dark pattern is
+// already dialed in): the main screen background is a dim base layer, and
+// cards/the bottom bar sit on a visually distinct "elevated" surface that
+// pops forward from it — in light mode that means crisp white popping off
+// a dim off-white base (not a gray card sitting on pure white, which is
+// backwards), in dark mode a lighter near-black popping off a near-black
+// base. Kept our cool blue-gray hue instead of CalcEI's warm neutral.
 export const Colors = {
   light: {
     text: '#0B1220',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
+    background: '#F3F4F7',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#FFFFFF',
     textSecondary: '#60646C',
-    border: '#E2E4E9',
+    border: '#E4E6EC',
   },
   dark: {
     text: '#F5F7FA',
     background: '#0B0E14',
-    backgroundElement: '#161A24',
-    backgroundSelected: '#1F2430',
+    backgroundElement: '#1B212C',
+    backgroundSelected: '#1B212C',
     textSecondary: '#9AA3B2',
     border: '#262B38',
   },
@@ -39,6 +46,12 @@ export const GradientVariants = {
   aurora: { label: 'Aurora', colors: ['#7C3AED', '#22D3EE'] as const },
   sunset: { label: 'Sunset', colors: ['#F97316', '#EC4899'] as const },
   mint: { label: 'Mint', colors: ['#10B981', '#84CC16'] as const },
+  nebula: { label: 'Nebula', colors: ['#6D28D9', '#DB2777'] as const },
+  crimson: { label: 'Crimson', colors: ['#DC2626', '#F59E0B'] as const },
+  midnight: { label: 'Midnight', colors: ['#3730A3', '#2563EB'] as const },
+  electric: { label: 'Electric', colors: ['#C026D3', '#06B6D4'] as const },
+  emerald: { label: 'Emerald', colors: ['#047857', '#2DD4BF'] as const },
+  solar: { label: 'Solar', colors: ['#B45309', '#DC2626'] as const },
 } as const;
 
 export type GradientVariantKey = keyof typeof GradientVariants;
