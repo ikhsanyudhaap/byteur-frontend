@@ -9,22 +9,39 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
+    text: '#0B1220',
     background: '#ffffff',
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    border: '#E2E4E9',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F5F7FA',
+    background: '#0B0E14',
+    backgroundElement: '#161A24',
+    backgroundSelected: '#1F2430',
+    textSecondary: '#9AA3B2',
+    border: '#262B38',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+
+/**
+ * Gradient variants for the "theme options with gradient variants" requirement.
+ * Each variant pairs a start/end color used for headers, the live-usage ring,
+ * and the Android widget background — kept separate from Colors above since
+ * the gradient is an accent layer on top of light/dark, not a replacement.
+ */
+export const GradientVariants = {
+  ocean: { label: 'Ocean', colors: ['#0EA5E9', '#22D3EE'] as const },
+  aurora: { label: 'Aurora', colors: ['#7C3AED', '#22D3EE'] as const },
+  sunset: { label: 'Sunset', colors: ['#F97316', '#EC4899'] as const },
+  mint: { label: 'Mint', colors: ['#10B981', '#84CC16'] as const },
+} as const;
+
+export type GradientVariantKey = keyof typeof GradientVariants;
 
 export const Fonts = Platform.select({
   ios: {
