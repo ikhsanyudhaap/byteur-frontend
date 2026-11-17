@@ -1,8 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PressDim } from '@/components/press-dim';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -14,6 +16,7 @@ import {
 } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useI18n } from '@/i18n/I18nContext';
+import { darkenForContrast } from '@/utils/color';
 
 function Chip({
   label,
@@ -25,6 +28,10 @@ function Chip({
   onPress: () => void;
 }) {
   const { colors, gradientColors } = useAppTheme();
+  // Darkened for contrast — same reason as Home's hero card: a raw
+  // gradient-variant color has no contrast guarantee against fixed white
+  // label text.
+  const selectedFill = darkenForContrast(gradientColors[0]);
 
   const handlePress = () => {
     Haptics.selectionAsync();
@@ -32,7 +39,7 @@ function Chip({
   };
 
   return (
-    <Pressable
+    <PressDim
       onPress={handlePress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
@@ -40,8 +47,8 @@ function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? gradientColors[0] : colors.backgroundElement,
-          borderColor: selected ? gradientColors[0] : colors.border,
+          backgroundColor: selected ? selectedFill : colors.backgroundElement,
+          borderColor: selected ? selectedFill : colors.border,
         },
       ]}>
       <ThemedText
@@ -49,7 +56,22 @@ function Chip({
         style={selected ? styles.chipLabelSelected : undefined}>
         {label}
       </ThemedText>
-    </Pressable>
+    </PressDim>
+  );
+}
+
+function SectionCard({
+  accentColor,
+  children,
+}: {
+  accentColor: string;
+  children: ReactNode;
+}) {
+  return (
+    <ThemedView type="backgroundElement" style={styles.section}>
+      <View style={[styles.sectionAccent, { backgroundColor: accentColor }]} />
+      <View style={styles.sectionContent}>{children}</View>
+    </ThemedView>
   );
 }
 
@@ -58,11 +80,13 @@ function GradientSwatch({
   label,
   selected,
   onPress,
+  lastInRow,
 }: {
   variantKey: GradientVariantKey;
   label: string;
   selected: boolean;
   onPress: () => void;
+  lastInRow: boolean;
 }) {
   const { colors } = useAppTheme();
   const handlePress = () => {
@@ -71,23 +95,28 @@ function GradientSwatch({
   };
 
   return (
-    <Pressable
+    <PressDim
       onPress={handlePress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      style={styles.swatchWrapper}>
-      <LinearGradient
-        colors={GradientVariants[variantKey].colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+      style={[styles.swatchWrapper, !lastInRow && styles.swatchWrapperGap]}>
+      <View
         style={[
-          styles.swatch,
-          selected && { borderColor: colors.text, borderWidth: 3 },
-        ]}
-      />
-      <ThemedText type="small">{label}</ThemedText>
-    </Pressable>
+          styles.swatchRing,
+          { borderColor: selected ? colors.text : 'transparent' },
+        ]}>
+        <LinearGradient
+          colors={GradientVariants[variantKey].colors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.swatch}
+        />
+      </View>
+      <ThemedText type="small" style={styles.swatchLabel}>
+        {label}
+      </ThemedText>
+    </PressDim>
   );
 }
 
@@ -97,67 +126,82 @@ export default function SettingsScreen() {
     setColorSchemePreference,
     gradientVariant,
     setGradientVariant,
+    gradientColors,
+    colors,
   } = useAppTheme();
   const { locale, setLocale, t } = useI18n();
+  const accentColor = darkenForContrast(gradientColors[0]);
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.title}>
-          {t('settings.title')}
-        </ThemedText>
+        <View style={[styles.header, { borderBottomColor: colors.border }]}>
+          <ThemedText type="title" style={styles.title}>
+            {t('settings.title')}
+          </ThemedText>
+        </View>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="smallBold">{t('settings.colorScheme')}</ThemedText>
-          <View style={styles.chipRow} accessibilityRole="radiogroup">
-            <Chip
-              label={t('settings.colorSchemeLight')}
-              selected={colorSchemePreference === 'light'}
-              onPress={() => setColorSchemePreference('light')}
-            />
-            <Chip
-              label={t('settings.colorSchemeDark')}
-              selected={colorSchemePreference === 'dark'}
-              onPress={() => setColorSchemePreference('dark')}
-            />
-            <Chip
-              label={t('settings.colorSchemeSystem')}
-              selected={colorSchemePreference === 'system'}
-              onPress={() => setColorSchemePreference('system')}
-            />
-          </View>
-        </ThemedView>
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('settings.appearance')}
+          </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="smallBold">{t('settings.gradientVariant')}</ThemedText>
-          <View style={styles.swatchRow} accessibilityRole="radiogroup">
-            {(Object.keys(GradientVariants) as GradientVariantKey[]).map((key) => (
-              <GradientSwatch
-                key={key}
-                variantKey={key}
-                label={GradientVariants[key].label}
-                selected={gradientVariant === key}
-                onPress={() => setGradientVariant(key)}
+          <SectionCard accentColor={accentColor}>
+            <ThemedText type="smallBold">{t('settings.colorScheme')}</ThemedText>
+            <View style={styles.chipRow} accessibilityRole="radiogroup">
+              <Chip
+                label={t('settings.colorSchemeLight')}
+                selected={colorSchemePreference === 'light'}
+                onPress={() => setColorSchemePreference('light')}
               />
-            ))}
-          </View>
-        </ThemedView>
+              <Chip
+                label={t('settings.colorSchemeDark')}
+                selected={colorSchemePreference === 'dark'}
+                onPress={() => setColorSchemePreference('dark')}
+              />
+              <Chip
+                label={t('settings.colorSchemeSystem')}
+                selected={colorSchemePreference === 'system'}
+                onPress={() => setColorSchemePreference('system')}
+              />
+            </View>
+          </SectionCard>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="smallBold">{t('settings.language')}</ThemedText>
-          <View style={styles.chipRow} accessibilityRole="radiogroup">
-            <Chip
-              label={t('settings.languageEnglish')}
-              selected={locale === 'en'}
-              onPress={() => setLocale('en')}
-            />
-            <Chip
-              label={t('settings.languageIndonesian')}
-              selected={locale === 'id'}
-              onPress={() => setLocale('id')}
-            />
-          </View>
-        </ThemedView>
+          <SectionCard accentColor={accentColor}>
+            <ThemedText type="smallBold">{t('settings.gradientVariant')}</ThemedText>
+            <View style={styles.swatchRow} accessibilityRole="radiogroup">
+              {(Object.keys(GradientVariants) as GradientVariantKey[]).map((key, index) => (
+                <GradientSwatch
+                  key={key}
+                  variantKey={key}
+                  label={GradientVariants[key].label}
+                  selected={gradientVariant === key}
+                  onPress={() => setGradientVariant(key)}
+                  lastInRow={(index + 1) % 4 === 0}
+                />
+              ))}
+            </View>
+          </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('settings.language')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <View style={styles.chipRow} accessibilityRole="radiogroup">
+              <Chip
+                label={t('settings.languageEnglish')}
+                selected={locale === 'en'}
+                onPress={() => setLocale('en')}
+              />
+              <Chip
+                label={t('settings.languageIndonesian')}
+                selected={locale === 'id'}
+                onPress={() => setLocale('id')}
+              />
+            </View>
+          </SectionCard>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -169,18 +213,49 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
+  header: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    borderBottomWidth: 1,
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    width: '100%',
+  },
   title: {
-    marginTop: Spacing.three,
+    // Was the same 48px/ExtraBold size as the hero's live-usage figure —
+    // fine for a one-off splash, too large now that this is a sticky
+    // header pinned above the scroll permanently.
+    fontSize: 28,
+    lineHeight: 34,
+  },
+  groupLabel: {
+    marginTop: Spacing.one,
+    opacity: 0.7,
   },
   section: {
+    flexDirection: 'row',
     borderRadius: Spacing.four,
+    overflow: 'hidden',
+  },
+  sectionAccent: {
+    width: 4,
+  },
+  sectionContent: {
+    flex: 1,
     padding: Spacing.four,
     gap: Spacing.three,
   },
@@ -201,15 +276,43 @@ const styles = StyleSheet.create({
   swatchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.three,
+    rowGap: Spacing.three,
   },
+  // Fixed-width columns (not content-sized) so every row lines up on a real
+  // 4-column grid regardless of label length — "Midnight"/"Electric" are
+  // wider than "Mint", which threw off a content-sized flex-wrap layout.
+  // Spacing is a per-item right-margin (skipped on the 4th of each row),
+  // not justifyContent:'space-between' — that spread a partial last row's
+  // 2 items to the far edges instead of keeping them packed together.
   swatchWrapper: {
+    width: '22%',
     alignItems: 'center',
     gap: Spacing.one,
+  },
+  swatchWrapperGap: {
+    marginRight: '4%',
+  },
+  // A plain View's border — not a border on the LinearGradient itself.
+  // Android renders a border on a LinearGradient's custom background
+  // drawable as a square regardless of borderRadius (the gradient fill
+  // clips to the radius fine; only the border stroke ignores it). A
+  // separate ring wrapping an unbordered, always-circular gradient avoids
+  // the bug entirely. Constant borderWidth (only the color toggles) so
+  // selecting doesn't shift the swatch's size/position.
+  swatchRing: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   swatch: {
     width: 48,
     height: 48,
     borderRadius: 24,
+  },
+  swatchLabel: {
+    textAlign: 'center',
   },
 });
