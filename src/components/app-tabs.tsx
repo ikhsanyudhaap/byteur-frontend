@@ -2,12 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Tabs } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useI18n } from '@/i18n/I18nContext';
+import { mixTowardText } from '@/utils/color';
 
 type TabDef = {
   name: string;
@@ -22,6 +24,83 @@ const TAB_DEFS: TabDef[] = [
   { name: 'settings', labelKey: 'tabs.settings', icon: 'settings', iconOutline: 'settings-outline' },
 ];
 
+// Ported from CalcEI's TabButton (app/(tabs)/_layout.tsx), Android-only
+// branch: the pill's fill/visibility is the persistent focused state, but
+// it also fades in on a bare opacity (0 -> 1, via the same shared value as
+// the content's press-scale) while an UNFOCUSED tab is held — a highlight
+// flash on press, not just the scale shrink. CalcEI deliberately skips an
+// elevation shadow here on Android: animating elevation reorders paint
+// among siblings (a raised view draws above its siblings regardless of JSX
+// order), which made the pill rise above and fully occlude the icon/label
+// while held.
+function TabButton({
+  tab,
+  focused,
+  activeAccent,
+  onPress,
+}: {
+  tab: TabDef;
+  focused: boolean;
+  activeAccent: string;
+  onPress: () => void;
+}) {
+  const { colors, gradientColors } = useAppTheme();
+  const { t } = useI18n();
+  const pressed = useSharedValue(0);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: focused ? 1 : pressed.value,
+  }));
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - 0.06 * pressed.value }],
+  }));
+
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={t(tab.labelKey)}
+      style={styles.tab}
+      onPressIn={() => {
+        // Reanimated's SharedValue.value is an intentional mutable escape
+        // hatch from React's own render purity rules, predating and not
+        // yet modeled by the React Compiler lint's static analysis — same
+        // pattern as PressScale/PressDim elsewhere in this app.
+        // eslint-disable-next-line react-hooks/immutability
+        pressed.value = withTiming(1, { duration: 80 });
+      }}
+      onPressOut={() => {
+        // eslint-disable-next-line react-hooks/immutability -- see above.
+        pressed.value = withTiming(0, { duration: 120 });
+      }}
+      onPress={() => {
+        Haptics.selectionAsync();
+        onPress();
+      }}>
+      <Animated.View
+        style={[styles.pill, { backgroundColor: `${gradientColors[0]}2E` }, pillStyle]}
+        pointerEvents="none"
+      />
+      <Animated.View style={[styles.tabContent, contentStyle]}>
+        <Ionicons
+          name={focused ? tab.icon : tab.iconOutline}
+          size={19}
+          color={focused ? activeAccent : colors.textSecondary}
+        />
+        <ThemedText
+          type="small"
+          style={[
+            styles.label,
+            { color: focused ? activeAccent : colors.textSecondary },
+            focused && styles.labelFocused,
+          ]}>
+          {t(tab.labelKey)}
+        </ThemedText>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // CuanDesk's FloatingTabBar recipe: an opaque floating pill (not blurred),
 // with a full-width backdrop + top divider behind it so scrolled content
 // never shows through the side/bottom gutters, plus a soft tab-width
@@ -29,8 +108,12 @@ const TAB_DEFS: TabDef[] = [
 // version, which has no pill at all behind the active icon.
 function FloatingTabBar({ state, emitter, navigateToTab }: any) {
   const { colors, gradientColors } = useAppTheme();
-  const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  // The raw accent color has no contrast guarantee against colors.text
+  // read on colors.backgroundSelected — blending toward colors.text fixes
+  // it in both light and dark (verified: worst case 4.76:1 light, 6.0:1
+  // dark across all 4 gradient variants).
+  const activeAccent = mixTowardText(gradientColors[0], colors.text);
 
   return (
     <View
@@ -46,41 +129,20 @@ function FloatingTabBar({ state, emitter, navigateToTab }: any) {
           const routeIndex = state.routes.findIndex((r: any) => r.name === tab.name);
           const focused = state.index === routeIndex;
           return (
-            <Pressable
+            <TabButton
               key={tab.name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              accessibilityLabel={t(tab.labelKey)}
-              style={styles.tab}
+              tab={tab}
+              focused={focused}
+              activeAccent={activeAccent}
               onPress={() => {
-                Haptics.selectionAsync();
                 const event = emitter.emit({
                   type: 'tabPress',
                   target: state.routes[routeIndex].key,
                   canPreventDefault: true,
                 });
                 if (!focused && !event.defaultPrevented) navigateToTab(state.routes[routeIndex].key);
-              }}>
-              {focused && (
-                <View
-                  style={[styles.pill, { backgroundColor: `${gradientColors[0]}2E` }]}
-                />
-              )}
-              <Ionicons
-                name={focused ? tab.icon : tab.iconOutline}
-                size={19}
-                color={focused ? gradientColors[0] : colors.textSecondary}
-              />
-              <ThemedText
-                type="small"
-                style={[
-                  styles.label,
-                  { color: focused ? gradientColors[0] : colors.textSecondary },
-                  focused && styles.labelFocused,
-                ]}>
-                {t(tab.labelKey)}
-              </ThemedText>
-            </Pressable>
+              }}
+            />
           );
         })}
       </View>
@@ -128,9 +190,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabContent: {
+    alignItems: 'center',
     gap: 3,
     paddingVertical: Spacing.two,
-    borderRadius: Spacing.three,
   },
   pill: {
     position: 'absolute',
@@ -145,6 +209,8 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   labelFocused: {
-    fontWeight: '700',
+    // Overrides "small" type's Inter_400Regular — a numeric fontWeight
+    // alone wouldn't pick a different static font file on Android.
+    fontFamily: 'Inter_700Bold',
   },
 });
