@@ -1,2 +1,2 @@
 export { default } from './src/NetworkUsageReaderModule';
-export type { NetworkUsageTotals } from './src/NetworkUsageReader.types';
+export type { NetworkUsageTotals, PerAppUsage } from './src/NetworkUsageReader.types';

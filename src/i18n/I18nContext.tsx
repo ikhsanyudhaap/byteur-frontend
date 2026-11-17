@@ -8,10 +8,13 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { requestWidgetUpdate } from 'react-native-android-widget';
+
+import { LOCALE_KEY } from '@/constants/storageKeys';
+import { UsageWidget } from '@/widgets/UsageWidget';
+import { getWidgetSnapshot } from '@/widgets/widgetData';
 
 import { type Locale, translations } from './translations';
-
-const LOCALE_KEY = 'byteur.locale';
 
 function get(path: string, locale: Locale): string {
   const parts = path.split('.');
@@ -50,6 +53,13 @@ export function I18nProvider({ children }: PropsWithChildren) {
   const setLocale = (next: Locale) => {
     setLocaleState(next);
     AsyncStorage.setItem(LOCALE_KEY, next);
+    // Same reasoning as the gradient-theme push in ThemeContext — without
+    // this the widget's labels would stay in the old language until its
+    // next OS-scheduled refresh or a manual tap.
+    requestWidgetUpdate({
+      widgetName: 'UsageWidget',
+      renderWidget: async () => UsageWidget(await getWidgetSnapshot()),
+    });
   };
 
   const value = useMemo<I18nContextValue>(

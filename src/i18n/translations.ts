@@ -1,5 +1,8 @@
 export const translations = {
   en: {
+    common: {
+      back: 'Back',
+    },
     tabs: {
       home: 'Home',
       history: 'History',
@@ -15,10 +18,17 @@ export const translations = {
       permissionBody:
         'ByteUR reads how much mobile data and Wi-Fi each app uses, entirely on your device, so you can quickly spot anything acting unusual. Nothing is ever sent anywhere — grant Usage Access to start monitoring.',
       enableButton: 'Enable Usage Access',
+      viewAppUsage: 'View App Usage',
     },
     history: {
       title: 'History',
-      placeholder: 'Daily usage history lands in a later build round.',
+      noHistoryYet: 'No completed days yet — check back tomorrow.',
+      pickDate: 'Pick a Date',
+    },
+    perApp: {
+      title: 'App Usage',
+      empty: 'No app usage recorded for this day.',
+      flaggedBadge: 'High background usage',
     },
     settings: {
       title: 'Settings',
@@ -34,6 +44,9 @@ export const translations = {
     },
   },
   id: {
+    common: {
+      back: 'Kembali',
+    },
     tabs: {
       home: 'Beranda',
       history: 'Riwayat',
@@ -49,10 +62,17 @@ export const translations = {
       permissionBody:
         'ByteUR membaca seberapa banyak data seluler dan Wi-Fi yang digunakan setiap aplikasi, sepenuhnya di perangkat Anda, agar Anda bisa cepat melihat jika ada yang tidak biasa. Tidak ada data yang pernah dikirim ke mana pun — aktifkan Akses Penggunaan untuk mulai memantau.',
       enableButton: 'Aktifkan Akses Penggunaan',
+      viewAppUsage: 'Lihat Penggunaan Aplikasi',
     },
     history: {
       title: 'Riwayat',
-      placeholder: 'Riwayat penggunaan harian akan hadir di tahap pembangunan berikutnya.',
+      noHistoryYet: 'Belum ada hari yang selesai — cek lagi besok.',
+      pickDate: 'Pilih Tanggal',
+    },
+    perApp: {
+      title: 'Penggunaan Aplikasi',
+      empty: 'Tidak ada penggunaan aplikasi yang tercatat untuk hari ini.',
+      flaggedBadge: 'Penggunaan latar belakang tinggi',
     },
     settings: {
       title: 'Pengaturan',

@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
@@ -15,12 +17,12 @@ import Animated, {
 import { PressScale } from '@/components/press-scale';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { UsageRow } from '@/components/usage-row';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useNetworkUsage } from '@/hooks/useNetworkUsage';
 import { useI18n } from '@/i18n/I18nContext';
 import { darkenForContrast } from '@/utils/color';
-import { formatBytes } from '@/utils/formatBytes';
 
 // A radar-ping ring: expands outward and fades, repeating — the "idea from
 // the subject" for a network-monitoring hero (a signal being watched), not
@@ -43,32 +45,8 @@ function RadarRing({ delay }: { delay: number }) {
   return <Animated.View style={[styles.radarRing, animatedStyle]} />;
 }
 
-function UsageRow({
-  label,
-  rxBytes,
-  txBytes,
-  accentColor,
-}: {
-  label: string;
-  rxBytes: number;
-  txBytes: number;
-  accentColor: string;
-}) {
-  return (
-    <ThemedView type="backgroundSelected" style={styles.usageRow}>
-      <View style={[styles.usageAccent, { backgroundColor: accentColor }]} />
-      <View style={styles.usageRowContent}>
-        <ThemedText type="smallBold">{label}</ThemedText>
-        <ThemedText type="title" style={styles.usageValue}>
-          {formatBytes(rxBytes + txBytes)}
-        </ThemedText>
-      </View>
-    </ThemedView>
-  );
-}
-
 export default function HomeScreen() {
-  const { gradientColors } = useAppTheme();
+  const { colors, gradientColors } = useAppTheme();
   const { t } = useI18n();
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
   // Darkened for contrast — the true gradientColors stay vivid for the
@@ -117,6 +95,17 @@ export default function HomeScreen() {
               txBytes={totals.wifiTxBytes}
               accentColor={heroColors[1]}
             />
+            <PressScale
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/per-app');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.viewAppUsage')}
+              style={[styles.viewAppUsageRow, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+              <ThemedText type="smallBold">{t('home.viewAppUsage')}</ThemedText>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+            </PressScale>
           </>
         ) : (
           <ThemedView type="backgroundElement" style={styles.permissionCard}>
@@ -197,22 +186,13 @@ const styles = StyleSheet.create({
   onGradientText: {
     color: '#FFFFFF',
   },
-  usageRow: {
+  viewAppUsageRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderRadius: Spacing.four,
-    overflow: 'hidden',
-  },
-  usageAccent: {
-    width: 4,
-  },
-  usageRowContent: {
-    flex: 1,
+    borderWidth: 1,
     padding: Spacing.four,
-    gap: Spacing.one,
-  },
-  usageValue: {
-    fontSize: 32,
-    lineHeight: 36,
   },
   permissionCard: {
     borderRadius: Spacing.four,

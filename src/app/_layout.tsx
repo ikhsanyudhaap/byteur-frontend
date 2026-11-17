@@ -4,22 +4,29 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
-import { DarkTheme, DefaultTheme, ThemeProvider as RouterThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as RouterThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
+import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
-import AppTabs from '@/components/app-tabs';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider } from '@/i18n/I18nContext';
+import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 
 SplashScreen.preventAutoHideAsync();
 
-function RootTabs() {
+// (tabs) holds Home/History/Settings; per-app is pushed on top of them
+// (and hides the tab bar) — m4's shared breakdown screen, reachable from
+// both Home ("today") and History (the selected day).
+function RootStack() {
   const { scheme } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AppTabs />
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="per-app" options={{ headerShown: false }} />
+      </Stack>
     </RouterThemeProvider>
   );
 }
@@ -45,10 +52,12 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <I18nProvider>
-        <RootTabs />
-      </I18nProvider>
-    </ThemeProvider>
+    <SQLiteProvider databaseName={HISTORY_DB_NAME} onInit={migrateHistoryDb}>
+      <ThemeProvider>
+        <I18nProvider>
+          <RootStack />
+        </I18nProvider>
+      </ThemeProvider>
+    </SQLiteProvider>
   );
 }

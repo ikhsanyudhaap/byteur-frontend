@@ -1,15 +1,22 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { NetworkUsageTotals } from './NetworkUsageReader.types';
+import type { NetworkUsageTotals, PerAppUsage } from './NetworkUsageReader.types';
 
 declare class NetworkUsageReaderModule extends NativeModule<{}> {
   hasUsageAccess(): boolean;
   getTodayTotals(): Promise<NetworkUsageTotals>;
+  getTotalsForRange(startMillis: number, endMillis: number): Promise<NetworkUsageTotals>;
+  getPerAppUsageForRange(startMillis: number, endMillis: number): Promise<PerAppUsage[]>;
+  openAppInfo(packageName: string): void;
 }
 
 type NetworkUsageReaderAPI = Pick<
   NetworkUsageReaderModule,
-  'hasUsageAccess' | 'getTodayTotals'
+  | 'hasUsageAccess'
+  | 'getTodayTotals'
+  | 'getTotalsForRange'
+  | 'getPerAppUsageForRange'
+  | 'openAppInfo'
 >;
 
 // A dev-client/Expo Go binary built before this module was added doesn't
@@ -28,6 +35,13 @@ try {
     async getTodayTotals() {
       return { mobileRxBytes: 0, mobileTxBytes: 0, wifiRxBytes: 0, wifiTxBytes: 0 };
     },
+    async getTotalsForRange() {
+      return { mobileRxBytes: 0, mobileTxBytes: 0, wifiRxBytes: 0, wifiTxBytes: 0 };
+    },
+    async getPerAppUsageForRange() {
+      return [];
+    },
+    openAppInfo() {},
   };
 }
 

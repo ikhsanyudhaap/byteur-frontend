@@ -1,6 +1,6 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-import type { NetworkUsageTotals } from './NetworkUsageReader.types';
+import type { NetworkUsageTotals, PerAppUsage } from './NetworkUsageReader.types';
 
 // Web has no equivalent of Android's Usage Access / NetworkStatsManager —
 // this app doesn't ship a web target, but a no-op fallback keeps the
@@ -13,6 +13,13 @@ class NetworkUsageReaderModule extends NativeModule<{}> {
   async getTodayTotals(): Promise<NetworkUsageTotals> {
     return { mobileRxBytes: 0, mobileTxBytes: 0, wifiRxBytes: 0, wifiTxBytes: 0 };
   }
+  async getTotalsForRange(): Promise<NetworkUsageTotals> {
+    return { mobileRxBytes: 0, mobileTxBytes: 0, wifiRxBytes: 0, wifiTxBytes: 0 };
+  }
+  async getPerAppUsageForRange(): Promise<PerAppUsage[]> {
+    return [];
+  }
+  openAppInfo(): void {}
 }
 
 export default registerWebModule(NetworkUsageReaderModule, 'NetworkUsageReaderModule');

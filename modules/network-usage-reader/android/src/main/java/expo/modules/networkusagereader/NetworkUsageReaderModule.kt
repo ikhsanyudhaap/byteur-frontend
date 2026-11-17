@@ -4,8 +4,11 @@ import android.app.AppOpsManager
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.os.Process
+import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.Calendar
@@ -35,15 +38,6 @@ class NetworkUsageReaderModule : Module() {
     // on their main thread") — AsyncFunction dispatches off the JS thread
     // by default, unlike the synchronous Function above.
     AsyncFunction("getTodayTotals") {
-      val context = appContext.reactContext ?: return@AsyncFunction emptyTotals()
-      // USAGE_STATS_SERVICE returns UsageStatsManager (app foreground-time
-      // stats) — a different service entirely. NETWORK_STATS_SERVICE is the
-      // one that returns NetworkStatsManager; mixing these up throws a
-      // ClassCastException at runtime (caught on a real device build, not
-      // by tsc/lint, since this line is plain Kotlin).
-      val statsManager =
-        context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-
       val calendar = Calendar.getInstance()
       calendar.set(Calendar.HOUR_OF_DAY, 0)
       calendar.set(Calendar.MINUTE, 0)
@@ -52,16 +46,63 @@ class NetworkUsageReaderModule : Module() {
       val startOfDay = calendar.timeInMillis
       val now = System.currentTimeMillis()
 
-      val mobileBucket = queryDeviceBucket(statsManager, ConnectivityManager.TYPE_MOBILE, startOfDay, now)
-      val wifiBucket = queryDeviceBucket(statsManager, ConnectivityManager.TYPE_WIFI, startOfDay, now)
-
-      mapOf(
-        "mobileRxBytes" to (mobileBucket?.rxBytes?.toDouble() ?: 0.0),
-        "mobileTxBytes" to (mobileBucket?.txBytes?.toDouble() ?: 0.0),
-        "wifiRxBytes" to (wifiBucket?.rxBytes?.toDouble() ?: 0.0),
-        "wifiTxBytes" to (wifiBucket?.txBytes?.toDouble() ?: 0.0),
-      )
+      queryTotalsForRange(startOfDay, now)
     }
+
+    // Same query, arbitrary range — m2's history backfill calls this once
+    // per missing day (startOfThatDay, startOfNextDay) rather than needing
+    // a separate "historical totals" code path.
+    AsyncFunction("getTotalsForRange") { startMillis: Double, endMillis: Double ->
+      queryTotalsForRange(startMillis.toLong(), endMillis.toLong())
+    }
+
+    // m4: per-app breakdown with the foreground/background split that
+    // actually matters for spyware-spotting — an app using data while not
+    // in the foreground. querySummary (unlike querySummaryForDevice) walks
+    // individual per-uid, per-state buckets.
+    AsyncFunction("getPerAppUsageForRange") { startMillis: Double, endMillis: Double ->
+      queryPerAppUsage(startMillis.toLong(), endMillis.toLong())
+    }
+
+    // RN's own Linking API can only open App Info for THIS app
+    // (Linking.openSettings()) — opening it for a different package needs
+    // the data URI set on the Intent directly, which Linking.sendIntent's
+    // extras-only API can't express. Confirmed against React Native's own
+    // docs before writing this rather than guessing at a Linking-only path.
+    Function("openAppInfo") { packageName: String ->
+      val context = appContext.reactContext ?: return@Function
+      try {
+        val intent = Intent(
+          Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          Uri.fromParts("package", packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        // Package uninstalled between listing it and tapping it, or no
+        // activity can handle the intent on this device — nothing to do.
+      }
+    }
+  }
+
+  private fun queryTotalsForRange(start: Long, end: Long): Map<String, Double> {
+    val context = appContext.reactContext ?: return emptyTotals()
+    // USAGE_STATS_SERVICE returns UsageStatsManager (app foreground-time
+    // stats) — a different service entirely. NETWORK_STATS_SERVICE is the
+    // one that returns NetworkStatsManager; mixing these up throws a
+    // ClassCastException at runtime (caught on a real device build, not
+    // by tsc/lint, since this line is plain Kotlin).
+    val statsManager =
+      context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+
+    val mobileBucket = queryDeviceBucket(statsManager, ConnectivityManager.TYPE_MOBILE, start, end)
+    val wifiBucket = queryDeviceBucket(statsManager, ConnectivityManager.TYPE_WIFI, start, end)
+
+    return mapOf(
+      "mobileRxBytes" to (mobileBucket?.rxBytes?.toDouble() ?: 0.0),
+      "mobileTxBytes" to (mobileBucket?.txBytes?.toDouble() ?: 0.0),
+      "wifiRxBytes" to (wifiBucket?.rxBytes?.toDouble() ?: 0.0),
+      "wifiTxBytes" to (wifiBucket?.txBytes?.toDouble() ?: 0.0),
+    )
   }
 
   // subscriberId=null queries aggregate usage across all mobile/Wi-Fi
@@ -89,4 +130,74 @@ class NetworkUsageReaderModule : Module() {
     "wifiRxBytes" to 0.0,
     "wifiTxBytes" to 0.0,
   )
+
+  private class PerAppAccum {
+    var mobileForeground = 0L
+    var mobileBackground = 0L
+    var wifiForeground = 0L
+    var wifiBackground = 0L
+  }
+
+  private fun queryPerAppUsage(start: Long, end: Long): List<Map<String, Any?>> {
+    val context = appContext.reactContext ?: return emptyList()
+    val statsManager =
+      context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+    val packageManager = context.packageManager
+
+    val perUid = HashMap<Int, PerAppAccum>()
+
+    fun accumulate(networkType: Int, isWifi: Boolean) {
+      try {
+        statsManager.querySummary(networkType, null, start, end).use { stats ->
+          val bucket = NetworkStats.Bucket()
+          while (stats.hasNextBucket()) {
+            stats.getNextBucket(bucket)
+            // Special UIDs (removed apps, tethering, the system UID) have
+            // no installed-package identity to resolve later — skip them
+            // here rather than carry dead entries through to the JS side.
+            if (bucket.uid < 0) continue
+            val accum = perUid.getOrPut(bucket.uid) { PerAppAccum() }
+            val bytes = bucket.rxBytes + bucket.txBytes
+            val isForeground = bucket.state == NetworkStats.Bucket.STATE_FOREGROUND
+            if (isWifi) {
+              if (isForeground) accum.wifiForeground += bytes else accum.wifiBackground += bytes
+            } else {
+              if (isForeground) accum.mobileForeground += bytes else accum.mobileBackground += bytes
+            }
+          }
+        }
+      } catch (e: Exception) {
+        // Usage Access not granted, or no data recorded for this window.
+      }
+    }
+
+    accumulate(ConnectivityManager.TYPE_MOBILE, false)
+    accumulate(ConnectivityManager.TYPE_WIFI, true)
+
+    return perUid.mapNotNull { (uid, accum) ->
+      // A UID can map to more than one package only in the rare shared-UID
+      // case; the first is good enough for display/App-Info purposes here.
+      val packageName = try {
+        packageManager.getPackagesForUid(uid)?.firstOrNull()
+      } catch (e: Exception) {
+        null
+      } ?: return@mapNotNull null
+
+      val label = try {
+        val appInfo = packageManager.getApplicationInfo(packageName, 0)
+        packageManager.getApplicationLabel(appInfo).toString()
+      } catch (e: Exception) {
+        packageName
+      }
+
+      mapOf(
+        "packageName" to packageName,
+        "appLabel" to label,
+        "mobileForegroundBytes" to accum.mobileForeground.toDouble(),
+        "mobileBackgroundBytes" to accum.mobileBackground.toDouble(),
+        "wifiForegroundBytes" to accum.wifiForeground.toDouble(),
+        "wifiBackgroundBytes" to accum.wifiBackground.toDouble(),
+      )
+    }
+  }
 }
