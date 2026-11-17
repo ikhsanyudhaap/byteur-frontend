@@ -8,18 +8,22 @@ import {
   useState,
 } from 'react';
 import { useColorScheme } from 'react-native';
+import { requestWidgetUpdate } from 'react-native-android-widget';
 
 import {
   Colors,
   type GradientVariantKey,
   GradientVariants,
 } from '@/constants/theme';
+import {
+  COLOR_SCHEME_KEY,
+  DEFAULT_GRADIENT_VARIANT,
+  GRADIENT_VARIANT_KEY,
+} from '@/constants/storageKeys';
+import { UsageWidget } from '@/widgets/UsageWidget';
+import { getWidgetSnapshot } from '@/widgets/widgetData';
 
 type ColorSchemePreference = 'light' | 'dark' | 'system';
-
-const COLOR_SCHEME_KEY = 'byteur.colorSchemePreference';
-const GRADIENT_VARIANT_KEY = 'byteur.gradientVariant';
-const DEFAULT_GRADIENT_VARIANT: GradientVariantKey = 'ocean';
 
 type ColorTokens = { [K in keyof (typeof Colors)['light']]: string };
 
@@ -70,6 +74,14 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const setGradientVariant = (variant: GradientVariantKey) => {
     setGradientVariantState(variant);
     AsyncStorage.setItem(GRADIENT_VARIANT_KEY, variant);
+    // Without this the widget would keep showing the old gradient until its
+    // next OS-scheduled refresh (up to 30 min) or a manual tap — pushing an
+    // update here is what actually makes "widget respects the selected
+    // gradient theme" (m3's acceptance criterion) true immediately.
+    requestWidgetUpdate({
+      widgetName: 'UsageWidget',
+      renderWidget: async () => UsageWidget(await getWidgetSnapshot()),
+    });
   };
 
   const scheme: 'light' | 'dark' =
