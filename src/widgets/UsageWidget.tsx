@@ -22,7 +22,14 @@ export type UsageWidgetProps = {
 // is what makes the row hold up both at the small 2x2 default and at
 // whatever larger size the user drags the widget to, instead of guessing
 // one fixed layout for a single size.
-function UsageRow({ label, value }: { label: string; value: string }) {
+//
+// `icon` prefixes the label as plain text (same recipe UsageWidgetSmall
+// already uses) rather than a real icon glyph — TextWidget/FlexWidget have
+// no icon-font rendering support, there's no Ionicons equivalent available
+// in this headless RemoteViews tree. Keeps the widget visually consistent
+// with both the in-app UsageRow (which does have a real cellular/wifi icon)
+// and the Small widget variant, which already had this emoji.
+function UsageRow({ icon, label, value }: { icon: string; label: string; value: string }) {
   return (
     <FlexWidget
       style={{
@@ -32,7 +39,7 @@ function UsageRow({ label, value }: { label: string; value: string }) {
       }}>
       <FlexWidget style={{ flex: 1 }}>
         <TextWidget
-          text={label}
+          text={`${icon} ${label}`}
           maxLines={1}
           style={{
             fontSize: 15,
@@ -115,9 +122,9 @@ export function UsageWidget({
           />
         </FlexWidget>
       </FlexWidget>
-      <UsageRow label={mobileLabel} value={mobileText} />
+      <UsageRow icon="📱" label={mobileLabel} value={mobileText} />
       <FlexWidget style={{ height: 6 }} />
-      <UsageRow label={wifiLabel} value={wifiText} />
+      <UsageRow icon="📶" label={wifiLabel} value={wifiText} />
     </FlexWidget>
   );
 }
