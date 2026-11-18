@@ -29,6 +29,10 @@ export const translations = {
       title: 'App Usage',
       empty: 'No app usage recorded for this day.',
       flaggedBadge: 'High background usage',
+      flaggedBadgeMobile: 'High Mobile background',
+      flaggedBadgeWifi: 'High Wi-Fi background',
+      foreground: 'Foreground',
+      background: 'Background',
     },
     settings: {
       title: 'Settings',
@@ -73,6 +77,10 @@ export const translations = {
       title: 'Penggunaan Aplikasi',
       empty: 'Tidak ada penggunaan aplikasi yang tercatat untuk hari ini.',
       flaggedBadge: 'Penggunaan latar belakang tinggi',
+      flaggedBadgeMobile: 'Latar belakang Data Seluler tinggi',
+      flaggedBadgeWifi: 'Latar belakang Wi-Fi tinggi',
+      foreground: 'Latar depan',
+      background: 'Latar belakang',
     },
     settings: {
       title: 'Pengaturan',

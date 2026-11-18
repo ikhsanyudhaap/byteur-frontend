@@ -9,14 +9,28 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
-import { usePerAppUsage, type PerAppRow } from '@/hooks/usePerAppUsage';
+import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
 import { useI18n } from '@/i18n/I18nContext';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import { mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
 
+function flagBadgeText(flag: FlagKind, t: ReturnType<typeof useI18n>['t']): string | null {
+  switch (flag) {
+    case 'mobile':
+      return t('perApp.flaggedBadgeMobile');
+    case 'wifi':
+      return t('perApp.flaggedBadgeWifi');
+    case 'both':
+      return t('perApp.flaggedBadge');
+    case 'none':
+      return null;
+  }
+}
+
 function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: string; flaggedBg: string }) {
   const { t } = useI18n();
+  const badgeText = flagBadgeText(app.flag, t);
   return (
     <PressDim
       onPress={() => {
@@ -30,10 +44,10 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
         <ThemedText type="smallBold" numberOfLines={1} style={styles.rowLabel}>
           {app.appLabel}
         </ThemedText>
-        {app.flagged && (
+        {badgeText && (
           <View style={[styles.badge, { backgroundColor: flaggedBg }]}>
             <ThemedText type="small" style={[styles.badgeText, { color: accentColor }]}>
-              {t('perApp.flaggedBadge')}
+              {badgeText}
             </ThemedText>
           </View>
         )}
@@ -44,6 +58,21 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
         </ThemedText>
         <ThemedText type="small" style={styles.statText}>
           {t('home.wifi')}: {formatBytes(app.wifiTotalBytes)}
+        </ThemedText>
+      </View>
+      {/* The badge (or lack of one) is driven entirely by the background
+          portion of these numbers, not the totals above — surfacing it is
+          what actually lets someone verify the flag is working, instead of
+          just trusting a total-vs-badge mismatch that looks wrong at a
+          glance but usually just means the traffic was foreground. Combined
+          across both channels (not split per-channel like the row above)
+          to stay one short line per app in a long list. */}
+      <View style={styles.statsRow}>
+        <ThemedText type="small" style={styles.backgroundStatText}>
+          {t('perApp.foreground')}: {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes)}
+        </ThemedText>
+        <ThemedText type="small" style={styles.backgroundStatText}>
+          {t('perApp.background')}: {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes)}
         </ThemedText>
       </View>
     </PressDim>
@@ -177,5 +206,8 @@ const styles = StyleSheet.create({
   },
   statText: {
     opacity: 0.7,
+  },
+  backgroundStatText: {
+    opacity: 0.5,
   },
 });
