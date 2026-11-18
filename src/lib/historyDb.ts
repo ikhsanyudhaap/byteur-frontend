@@ -74,6 +74,77 @@ export async function getDayTotals(
   };
 }
 
+// 'YYYY-MM' — same zero-padded shape as formatDate's date string, so a
+// LIKE match against it ('YYYY-MM-%') is safe without needing a separate
+// range query.
+export function formatMonth(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+// Local-calendar month boundaries, capped at `now` rather than running past
+// it into the future — querying a not-yet-elapsed range isn't wrong (it'd
+// just return zeros), but it's needless native-query work for the current
+// month specifically, and every other full month naturally ends before now.
+export function monthMillisRange(monthKey: string, now: Date): { startMillis: number; endMillis: number } {
+  const [year, month] = monthKey.split('-').map(Number);
+  const startMillis = new Date(year, month - 1, 1).getTime();
+  const nextMonthMillis = new Date(year, month, 1).getTime();
+  const endMillis = Math.min(nextMonthMillis, now.getTime());
+  return { startMillis, endMillis };
+}
+
+export async function getMonthTotals(db: SQLiteDatabase, monthKey: string): Promise<NetworkUsageTotals> {
+  const row = await db.getFirstAsync<{
+    mobile_rx_bytes: number | null;
+    mobile_tx_bytes: number | null;
+    wifi_rx_bytes: number | null;
+    wifi_tx_bytes: number | null;
+  }>(
+    `SELECT SUM(mobile_rx_bytes) as mobile_rx_bytes, SUM(mobile_tx_bytes) as mobile_tx_bytes,
+            SUM(wifi_rx_bytes) as wifi_rx_bytes, SUM(wifi_tx_bytes) as wifi_tx_bytes
+     FROM daily_usage WHERE date LIKE ?`,
+    `${monthKey}-%`,
+  );
+  return {
+    mobileRxBytes: row?.mobile_rx_bytes ?? 0,
+    mobileTxBytes: row?.mobile_tx_bytes ?? 0,
+    wifiRxBytes: row?.wifi_rx_bytes ?? 0,
+    wifiTxBytes: row?.wifi_tx_bytes ?? 0,
+  };
+}
+
+// `to` is inclusive of the whole day, capped at `now` for the same reason
+// monthMillisRange caps at `now` — a range reaching into the future just
+// means fewer days actually have a row to sum, not an error.
+export function rangeMillisRange(from: string, to: string, now: Date): { startMillis: number; endMillis: number } {
+  const startMillis = startOfLocalDay(parseDate(from));
+  const endMillis = Math.min(startOfLocalDay(parseDate(to)) + 24 * 60 * 60 * 1000, now.getTime());
+  return { startMillis, endMillis };
+}
+
+export async function getRangeTotals(db: SQLiteDatabase, from: string, to: string): Promise<NetworkUsageTotals> {
+  const row = await db.getFirstAsync<{
+    mobile_rx_bytes: number | null;
+    mobile_tx_bytes: number | null;
+    wifi_rx_bytes: number | null;
+    wifi_tx_bytes: number | null;
+  }>(
+    `SELECT SUM(mobile_rx_bytes) as mobile_rx_bytes, SUM(mobile_tx_bytes) as mobile_tx_bytes,
+            SUM(wifi_rx_bytes) as wifi_rx_bytes, SUM(wifi_tx_bytes) as wifi_tx_bytes
+     FROM daily_usage WHERE date >= ? AND date <= ?`,
+    from,
+    to,
+  );
+  return {
+    mobileRxBytes: row?.mobile_rx_bytes ?? 0,
+    mobileTxBytes: row?.mobile_tx_bytes ?? 0,
+    wifiRxBytes: row?.wifi_rx_bytes ?? 0,
+    wifiTxBytes: row?.wifi_tx_bytes ?? 0,
+  };
+}
+
 export async function upsertDayTotals(
   db: SQLiteDatabase,
   date: string,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { parseDate, startOfLocalDay } from '@/lib/historyDb';
+import { monthMillisRange, parseDate, rangeMillisRange, startOfLocalDay } from '@/lib/historyDb';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { PerAppUsage } from '@/modules/network-usage-reader';
 
@@ -25,11 +25,18 @@ export type PerAppRow = PerAppUsage & {
   flag: FlagKind;
 };
 
-// Takes the raw date string (or undefined for "today") rather than a
-// resolved millis range — resolving "today" means calling `new Date()`,
-// which must happen inside the effect, not the render body, or React
-// Compiler's purity check flags it (render must stay deterministic).
-export function usePerAppUsage(date?: string) {
+// Takes raw date/month/range strings (or none of them, for "today") rather
+// than a resolved millis range — resolving "today" means calling
+// `new Date()`, which must happen inside the effect, not the render body,
+// or React Compiler's purity check flags it (render must stay
+// deterministic). A month or custom range needs no separate day-bucketed
+// backfill the way History's own totals do — NetworkStatsManager answers an
+// arbitrary range query directly, so these are just wider versions of the
+// same getPerAppUsageForRange call "today" already makes.
+export function usePerAppUsage(
+  options: { date?: string; month?: string; from?: string; to?: string } = {},
+) {
+  const { date, month, from, to } = options;
   const [rows, setRows] = useState<PerAppRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,8 +45,19 @@ export function usePerAppUsage(date?: string) {
 
     (async () => {
       setLoading(true);
-      const startMillis = date ? startOfLocalDay(parseDate(date)) : startOfLocalDay(new Date());
-      const endMillis = date ? startMillis + DAY_MS : Date.now();
+      let startMillis: number;
+      let endMillis: number;
+      if (date) {
+        startMillis = startOfLocalDay(parseDate(date));
+        endMillis = startMillis + DAY_MS;
+      } else if (month) {
+        ({ startMillis, endMillis } = monthMillisRange(month, new Date()));
+      } else if (from && to) {
+        ({ startMillis, endMillis } = rangeMillisRange(from, to, new Date()));
+      } else {
+        startMillis = startOfLocalDay(new Date());
+        endMillis = Date.now();
+      }
       const apps = await NetworkUsageReader.getPerAppUsageForRange(startMillis, endMillis);
       if (cancelled) return;
 
@@ -83,7 +101,7 @@ export function usePerAppUsage(date?: string) {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, month, from, to]);
 
   return { rows, loading };
 }

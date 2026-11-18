@@ -1,7 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
@@ -10,10 +11,114 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
+import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import { mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
+
+type SortMode = 'usage-desc' | 'usage-asc' | 'alpha-asc' | 'alpha-desc';
+
+const SORT_ICONS: Record<SortMode, keyof typeof MaterialCommunityIcons.glyphMap> = {
+  'usage-desc': 'sort-numeric-descending',
+  'usage-asc': 'sort-numeric-ascending',
+  'alpha-asc': 'sort-alphabetical-ascending',
+  'alpha-desc': 'sort-alphabetical-descending',
+};
+
+function sortRows(rows: PerAppRow[], mode: SortMode): PerAppRow[] {
+  const sorted = [...rows];
+  switch (mode) {
+    case 'usage-desc':
+      return sorted.sort((a, b) => b.totalBytes - a.totalBytes);
+    case 'usage-asc':
+      return sorted.sort((a, b) => a.totalBytes - b.totalBytes);
+    case 'alpha-asc':
+      return sorted.sort((a, b) => a.appLabel.localeCompare(b.appLabel));
+    case 'alpha-desc':
+      return sorted.sort((a, b) => b.appLabel.localeCompare(a.appLabel));
+  }
+}
+
+// One compact bordered icon button, same shape as the badge triggers
+// elsewhere in the app — shows the icon for the *current* sort so it
+// visibly changes when another option is picked, rather than always
+// looking like the same static "sort" glyph. Opens a centered fade-in
+// dialog with the active option checkmarked. No text input inside the
+// dialog itself, so a plain Modal is fine here — this is specifically the
+// input-free popup case, not a form that would need its own route.
+function SortMenu({
+  mode,
+  onChange,
+  accentColor,
+  colors,
+  t,
+}: {
+  mode: SortMode;
+  onChange: (mode: SortMode) => void;
+  accentColor: string;
+  colors: ReturnType<typeof useAppTheme>['colors'];
+  t: ReturnType<typeof useI18n>['t'];
+}) {
+  const [open, setOpen] = useState(false);
+  const options: { key: SortMode; label: string }[] = [
+    { key: 'usage-desc', label: t('perApp.sortUsageDesc') },
+    { key: 'usage-asc', label: t('perApp.sortUsageAsc') },
+    { key: 'alpha-asc', label: t('perApp.sortAlphaAsc') },
+    { key: 'alpha-desc', label: t('perApp.sortAlphaDesc') },
+  ];
+
+  return (
+    <>
+      <PressDim
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setOpen(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={t('perApp.sortBy')}
+        style={[styles.sortTrigger, { borderColor: accentColor, backgroundColor: colors.backgroundElement }]}>
+        <MaterialCommunityIcons name={SORT_ICONS[mode]} size={20} color={accentColor} />
+      </PressDim>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.sortBackdrop}
+          onPress={() => setOpen(false)}>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.sortCard, { backgroundColor: colors.backgroundElement }]}
+            onPress={(e) => e.stopPropagation()}>
+            <ThemedText type="smallBold" style={styles.sortTitle}>
+              {t('perApp.sortBy')}
+            </ThemedText>
+            {options.map((opt) => {
+              const active = opt.key === mode;
+              return (
+                <PressDim
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onChange(opt.key);
+                    setOpen(false);
+                  }}
+                  style={[styles.sortOption, active && { backgroundColor: `${accentColor}26` }]}>
+                  <ThemedText type="default" style={active && { color: accentColor }}>
+                    {opt.label}
+                  </ThemedText>
+                  {active && <Ionicons name="checkmark" size={18} color={accentColor} />}
+                </PressDim>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
 
 function flagBadgeText(flag: FlagKind, t: ReturnType<typeof useI18n>['t']): string | null {
   switch (flag) {
@@ -80,13 +185,29 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
 }
 
 export default function PerAppScreen() {
-  const { date } = useLocalSearchParams<{ date?: string }>();
+  const { date, month, from, to } = useLocalSearchParams<{
+    date?: string;
+    month?: string;
+    from?: string;
+    to?: string;
+  }>();
   const { t } = useI18n();
   const { colors, gradientColors } = useAppTheme();
 
-  const { rows, loading } = usePerAppUsage(date);
+  const { rows, loading } = usePerAppUsage({ date, month, from, to });
+  const transitionDone = useTransitionDone();
   const accentColor = mixTowardText(gradientColors[0], colors.text);
   const flaggedBg = `${gradientColors[0]}22`;
+
+  const [search, setSearch] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('usage-desc');
+  const visibleRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = query
+      ? rows.filter((app) => app.appLabel.toLowerCase().includes(query))
+      : rows;
+    return sortRows(filtered, sortMode);
+  }, [rows, search, sortMode]);
 
   return (
     <ThemedView style={styles.container}>
@@ -107,7 +228,7 @@ export default function PerAppScreen() {
           </ThemedText>
         </View>
 
-        {loading ? (
+        {loading || !transitionDone ? (
           <View style={styles.centerFill}>
             <ActivityIndicator color={accentColor} />
           </View>
@@ -118,15 +239,49 @@ export default function PerAppScreen() {
             </ThemedText>
           </View>
         ) : (
-          <FlatList
-            data={rows}
-            keyExtractor={(app) => app.packageName}
-            contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} />
-            )}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
-          />
+          <>
+            <View style={styles.searchRow}>
+              <View
+                style={[
+                  styles.searchBox,
+                  { backgroundColor: colors.backgroundElement, borderColor: colors.border },
+                ]}>
+                <Ionicons name="search" size={16} color={colors.textSecondary} />
+                <TextInput
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder={t('perApp.searchPlaceholder')}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCorrect={false}
+                  style={[styles.searchInput, { color: colors.text }]}
+                />
+              </View>
+              <SortMenu
+                mode={sortMode}
+                onChange={setSortMode}
+                accentColor={accentColor}
+                colors={colors}
+                t={t}
+              />
+            </View>
+
+            <FlatList
+              data={visibleRows}
+              keyExtractor={(app) => app.packageName}
+              contentContainerStyle={styles.listContent}
+              renderItem={({ item }) => (
+                <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} />
+              )}
+              ItemSeparatorComponent={() => <View style={styles.separator} />}
+              ListEmptyComponent={
+                <View style={styles.centerFill}>
+                  <ThemedText type="default" style={styles.emptyText}>
+                    {t('perApp.noResults')}
+                  </ThemedText>
+                </View>
+              }
+            />
+          </>
         )}
       </SafeAreaView>
     </ThemedView>
@@ -171,12 +326,67 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   listContent: {
+    flexGrow: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     width: '100%',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    height: 40,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    padding: 0,
+    fontSize: 14,
+  },
+  sortTrigger: {
+    width: 40,
+    height: 40,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sortBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    padding: Spacing.six,
+  },
+  sortCard: {
+    borderRadius: Spacing.four,
+    padding: Spacing.two,
+  },
+  sortTitle: {
+    padding: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  sortOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
   },
   separator: {
     height: Spacing.three,
