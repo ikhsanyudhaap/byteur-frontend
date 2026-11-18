@@ -20,8 +20,8 @@ import { formatDate, parseDate } from '@/lib/historyDb';
 
 function dayLabel(dateStr: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
-    weekday: 'short',
     day: 'numeric',
+    month: 'short',
   }).format(parseDate(dateStr));
 }
 
@@ -41,9 +41,7 @@ function openDayPicker(options: {
     mode: 'date',
     minimumDate: options.minimumDate,
     maximumDate: options.maximumDate,
-    onChange: (event, date) => {
-      if (event.type === 'set' && date) options.onPick(date);
-    },
+    onValueChange: (_event, date) => options.onPick(date),
   });
 }
 

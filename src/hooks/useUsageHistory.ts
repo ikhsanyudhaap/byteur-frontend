@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   formatDate,
@@ -36,6 +36,15 @@ export function useUsageHistory() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTotals, setSelectedTotals] = useState<NetworkUsageTotals>(ZERO_TOTALS);
   const [hasAccess, setHasAccess] = useState(false);
+  // The focus-effect below is memoized on [db, loadDay] only, so its
+  // closure never gets recreated when selectedDate changes — reading the
+  // state variable directly there would always see whatever it was at
+  // first mount (null), not the day the user actually has selected now. A
+  // ref sidesteps that without re-triggering the backfill loop on every tap.
+  const selectedDateRef = useRef(selectedDate);
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
 
   const loadDay = useCallback(
     async (date: string) => {
@@ -83,11 +92,22 @@ export function useUsageHistory() {
         }
 
         if (cancelled) return;
+        // Backfill above only ever reaches up to yesterday — today's row
+        // must be written separately on every focus, or the most recent
+        // chip would stay stuck one calendar day behind (Home's "Today"
+        // card gets its number live from getTodayTotals and never touches
+        // this table at all).
+        const todayTotals = await NetworkUsageReader.getTodayTotals();
+        if (cancelled) return;
+        await upsertDayTotals(db, formatDate(today), todayTotals);
+
+        if (cancelled) return;
         const dates = await getAvailableDates(db);
         if (cancelled) return;
         setAvailableDates(dates);
 
-        const nextSelected = selectedDate && dates.includes(selectedDate) ? selectedDate : dates[0];
+        const current = selectedDateRef.current;
+        const nextSelected = current && dates.includes(current) ? current : dates[0];
         if (nextSelected) {
           setSelectedDate(nextSelected);
           await loadDay(nextSelected);
@@ -97,10 +117,13 @@ export function useUsageHistory() {
       return () => {
         cancelled = true;
       };
-      // selectedDate is read, not depended on: re-running this effect every
-      // time the user taps a different day (via setSelectedDate below)
-      // would re-trigger the whole backfill loop for no reason.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // selectedDateRef, not selectedDate itself, is read here: re-running
+      // this effect every time the user taps a different day (via
+      // setSelectedDate below) would re-trigger the whole backfill loop for
+      // no reason, so selectedDate stays out of the dependency array — but
+      // that means this closure is only ever created once per [db, loadDay]
+      // pair, so a *state* read here would go stale forever. The ref stays
+      // current without needing the closure itself to be recreated.
     }, [db, loadDay]),
   );
 
