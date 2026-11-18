@@ -4,6 +4,7 @@ import { Linking } from 'react-native';
 
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { NetworkUsageTotals } from '@/modules/network-usage-reader';
+import { refreshAllWidgets } from '@/widgets/refreshWidgets';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -48,6 +49,15 @@ export function useNetworkUsage() {
       return () => {
         cancelled = true;
         clearPolling();
+        // The OS-driven `updatePeriodMillis` refresh (app.json) is clamped
+        // to a 30-minute floor by Android itself — not something this app
+        // can shorten. Pushing an update here instead means the widget
+        // catches up to the latest number the moment you leave Home,
+        // rather than only whenever that 30-minute timer next fires.
+        // Covers all three widget sizes, not just one.
+        if (granted) {
+          refreshAllWidgets();
+        }
       };
     }, [clearPolling]),
   );

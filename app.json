@@ -47,13 +47,41 @@
         {
           "widgets": [
             {
+              "name": "UsageWidgetSmall",
+              "label": "ByteUR Usage (Small)",
+              "description": "Mobile data & Wi-Fi usage, compact.",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "maxResizeWidth": "180dp",
+              "maxResizeHeight": "110dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
               "name": "UsageWidget",
               "label": "ByteUR Usage",
               "description": "Mobile data & Wi-Fi usage at a glance.",
-              "minWidth": "180dp",
-              "minHeight": "100dp",
-              "targetCellWidth": 3,
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
               "targetCellHeight": 2,
+              "maxResizeWidth": "250dp",
+              "maxResizeHeight": "180dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "UsageWidgetLarge",
+              "label": "ByteUR Usage (Large)",
+              "description": "Mobile data & Wi-Fi usage, spacious.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "320dp",
+              "maxResizeHeight": "180dp",
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
             }
