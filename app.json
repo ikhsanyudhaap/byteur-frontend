@@ -32,6 +32,8 @@
     "plugins": [
       "expo-router",
       "expo-localization",
+      "./plugins/withFasterModalSlide",
+      "./plugins/withHighRefreshRate",
       [
         "expo-splash-screen",
         {

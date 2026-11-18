@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
@@ -9,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
   BottomTabInset,
+  CardShadow,
   type GradientVariantKey,
   GradientVariants,
   MaxContentWidth,
@@ -16,7 +18,7 @@ import {
 } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useI18n } from '@/i18n/I18nContext';
-import { darkenForContrast } from '@/utils/color';
+import { darkenForContrast, mixTowardText } from '@/utils/color';
 
 function Chip({
   label,
@@ -60,6 +62,28 @@ function Chip({
   );
 }
 
+function SectionTitle({
+  icon,
+  accentColor,
+  children,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  accentColor: string;
+  children: ReactNode;
+}) {
+  const { colors } = useAppTheme();
+  // Same surface-vs-gradient distinction as UsageRow's icon fix — accentColor
+  // here is darkened for the card's stripe/selected-fill use, not for an
+  // icon sitting on the card's own neutral surface.
+  const iconColor = mixTowardText(accentColor, colors.text);
+  return (
+    <View style={styles.sectionTitleRow}>
+      <Ionicons name={icon} size={16} color={iconColor} />
+      <ThemedText type="smallBold">{children}</ThemedText>
+    </View>
+  );
+}
+
 function SectionCard({
   accentColor,
   children,
@@ -67,11 +91,19 @@ function SectionCard({
   accentColor: string;
   children: ReactNode;
 }) {
+  const { colors } = useAppTheme();
+  // Same shadow-carried-by-an-unclipped-wrapper split as UsageRow — the
+  // inner card's own `overflow: 'hidden'` (for the accent stripe) would
+  // otherwise clip Android's elevation shadow away entirely.
   return (
-    <ThemedView type="backgroundElement" style={styles.section}>
-      <View style={[styles.sectionAccent, { backgroundColor: accentColor }]} />
-      <View style={styles.sectionContent}>{children}</View>
-    </ThemedView>
+    <View style={[styles.sectionShadow, CardShadow]}>
+      <ThemedView
+        type="backgroundElement"
+        style={[styles.section, { borderWidth: 1, borderColor: colors.border }]}>
+        <View style={[styles.sectionAccent, { backgroundColor: accentColor }]} />
+        <View style={styles.sectionContent}>{children}</View>
+      </ThemedView>
+    </View>
   );
 }
 
@@ -147,7 +179,9 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <SectionCard accentColor={accentColor}>
-            <ThemedText type="smallBold">{t('settings.colorScheme')}</ThemedText>
+            <SectionTitle icon="contrast-outline" accentColor={accentColor}>
+              {t('settings.colorScheme')}
+            </SectionTitle>
             <View style={styles.chipRow} accessibilityRole="radiogroup">
               <Chip
                 label={t('settings.colorSchemeLight')}
@@ -168,7 +202,9 @@ export default function SettingsScreen() {
           </SectionCard>
 
           <SectionCard accentColor={accentColor}>
-            <ThemedText type="smallBold">{t('settings.gradientVariant')}</ThemedText>
+            <SectionTitle icon="color-palette-outline" accentColor={accentColor}>
+              {t('settings.gradientVariant')}
+            </SectionTitle>
             <View style={styles.swatchRow} accessibilityRole="radiogroup">
               {(Object.keys(GradientVariants) as GradientVariantKey[]).map((key, index) => (
                 <GradientSwatch
@@ -188,6 +224,9 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <SectionCard accentColor={accentColor}>
+            <SectionTitle icon="language-outline" accentColor={accentColor}>
+              {t('settings.language')}
+            </SectionTitle>
             <View style={styles.chipRow} accessibilityRole="radiogroup">
               <Chip
                 label={t('settings.languageEnglish')}
@@ -246,6 +285,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.one,
     opacity: 0.7,
   },
+  sectionShadow: {
+    borderRadius: Spacing.four,
+  },
   section: {
     flexDirection: 'row',
     borderRadius: Spacing.four,
@@ -258,6 +300,11 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: Spacing.four,
     gap: Spacing.three,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   chipRow: {
     flexDirection: 'row',

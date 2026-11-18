@@ -93,3 +93,14 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+// Ported from CalcEI's `cardShadow` (src/theme/theme.ts) — same values,
+// Android-only since this app is. Shared here, not redefined per screen,
+// so every card keeps the exact same depth. Most visible in light mode
+// (a white card on the dim `#F3F4F7` base, same "elevated surface" relation
+// CalcEI's own light theme uses) — in dark mode a black shadow against an
+// already-near-black background reads far more subtly, which is expected,
+// not a sign it's missing.
+export const CardShadow = Platform.select({
+  android: { elevation: 3 },
+}) ?? {};

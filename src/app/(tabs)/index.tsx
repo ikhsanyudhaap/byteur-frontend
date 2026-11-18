@@ -18,8 +18,9 @@ import { PressScale } from '@/components/press-scale';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UsageRow } from '@/components/usage-row';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, CardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useExitConfirmation } from '@/hooks/useExitConfirmation';
 import { useNetworkUsage } from '@/hooks/useNetworkUsage';
 import { useI18n } from '@/i18n/I18nContext';
 import { darkenForContrast } from '@/utils/color';
@@ -49,6 +50,7 @@ export default function HomeScreen() {
   const { colors, gradientColors } = useAppTheme();
   const { t } = useI18n();
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
+  useExitConfirmation();
   // Darkened for contrast — the true gradientColors stay vivid for the
   // Settings swatches; white text only ever sits on this darkened pair.
   const heroColors = gradientColors.map((c) => darkenForContrast(c)) as [string, string];
@@ -85,12 +87,14 @@ export default function HomeScreen() {
             <ThemedText type="smallBold">{t('home.today')}</ThemedText>
             <UsageRow
               label={t('home.mobileData')}
+              icon="cellular-outline"
               rxBytes={totals.mobileRxBytes}
               txBytes={totals.mobileTxBytes}
               accentColor={heroColors[0]}
             />
             <UsageRow
               label={t('home.wifi')}
+              icon="wifi-outline"
               rxBytes={totals.wifiRxBytes}
               txBytes={totals.wifiTxBytes}
               accentColor={heroColors[1]}
@@ -108,7 +112,9 @@ export default function HomeScreen() {
             </PressScale>
           </>
         ) : (
-          <ThemedView type="backgroundElement" style={styles.permissionCard}>
+          <ThemedView
+            type="backgroundElement"
+            style={[styles.permissionCard, { borderWidth: 1, borderColor: colors.border }]}>
             <ThemedText type="smallBold">{t('home.permissionTitle')}</ThemedText>
             <ThemedText type="small" style={styles.permissionBody}>
               {t('home.permissionBody')}
@@ -193,11 +199,13 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.four,
     borderWidth: 1,
     padding: Spacing.four,
+    ...CardShadow,
   },
   permissionCard: {
     borderRadius: Spacing.four,
     padding: Spacing.four,
     gap: Spacing.three,
+    ...CardShadow,
   },
   permissionBody: {
     opacity: 0.85,
