@@ -17,6 +17,14 @@
 // content would never grow no matter how wide it's stretched. Using width
 // alone is safe specifically *because* height is locked by config — there's
 // no vertical-overflow risk left to guard against for these providers.
+//
+// `boost` multiplies the raw width/height ratio before the `maxScale` cap
+// is applied — for a provider whose actual resize range (maxResizeWidth /
+// defaultWidth) falls short of `maxScale`, growth otherwise stops at that
+// physical ceiling with room left under the cap unused (e.g. Small's own
+// 180dp/110dp ≈ 1.64x real ceiling, well under its maxScale of 1.8).
+// Default 1 — no effect unless a provider explicitly wants to grow faster
+// than the raw ratio across its actual draggable range.
 export function widgetScale(
   width: number,
   height: number,
@@ -24,8 +32,9 @@ export function widgetScale(
   defaultHeight: number,
   maxScale: number,
   axis: 'both' | 'width' = 'both',
+  boost = 1,
 ) {
   const ratio =
     axis === 'width' ? width / defaultWidth : Math.min(width / defaultWidth, height / defaultHeight);
-  return Math.max(1, Math.min(ratio, maxScale));
+  return Math.max(1, Math.min(ratio * boost, maxScale));
 }

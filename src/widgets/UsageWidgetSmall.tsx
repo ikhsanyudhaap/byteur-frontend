@@ -52,7 +52,12 @@ export function UsageWidgetSmall({
   width = DEFAULT_WIDTH,
   height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
-  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.8, 'width');
+  // `boost: 1.15` — this provider's real resize ceiling (180dp/110dp ≈
+  // 1.64x) fell well short of `maxScale` (1.8), so stretching all the way
+  // to max width grew content less than it could have. The boost makes
+  // growth reach closer to that 1.8 cap by the time it's fully stretched,
+  // per explicit ask ("just a bit bigger").
+  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.8, 'width', 1.15);
   const iconSize = Math.round(VALUE_BASE * ICON_RATIO * scale);
   const gap = Math.round(4 * scale);
   return (

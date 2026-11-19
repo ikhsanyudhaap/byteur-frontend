@@ -38,9 +38,17 @@ export type UsageWidgetProps = {
   height?: number;
 };
 
-// app.json's registered default for this provider (2x2 / 110x110dp) — the
-// baseline widgetScale() grows font sizes up from.
-const DEFAULT_WIDTH = 110;
+// app.json's registered default for this provider (3x2 / 160x110dp) — the
+// baseline widgetScale() grows font sizes up from. Width raised from 110dp
+// per explicit ask: at the old 110dp minimum, "Mobile Data" genuinely
+// couldn't fit without truncating (confirmed on-device, the math doesn't
+// close no matter how fonts/padding are tuned — see UsageRow's comment),
+// and since `resizeMode` is horizontal-only, dragging the widget narrower
+// always lands back in that same cramped zone. Raising the floor removes
+// the cramped state from the reachable range entirely, the same way
+// UsageWidgetSmall's own 110dp floor already can't be dragged narrower
+// (it's already at its registered minimum).
+const DEFAULT_WIDTH = 160;
 const DEFAULT_HEIGHT = 110;
 
 // Real bug hit adding the icon, and it turned out to be deeper than nesting
@@ -196,7 +204,15 @@ export function UsageWidget({
   width = DEFAULT_WIDTH,
   height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
-  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.6, 'width');
+  // maxScale 2.2 was originally sized against the old 110dp baseline's
+  // ceiling (250/110 ≈ 2.27); DEFAULT_WIDTH was later raised to 160dp (see
+  // that constant's own comment), dropping the *real* reachable ceiling to
+  // 250/160 ≈ 1.56 — maxScale is now just an unreachable safety cap, not
+  // the thing actually limiting growth. `boost: 1.15` (same treatment as
+  // UsageWidgetSmall.tsx, same reason: real ceiling well under maxScale,
+  // leaving growth headroom unused) pushes that reachable max up to ≈1.8,
+  // still comfortably under the 2.2 cap.
+  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 2.2, 'width', 1.15);
   return (
     <FlexWidget
       clickAction="REFRESH"

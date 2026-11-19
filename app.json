@@ -55,18 +55,20 @@
               "targetCellHeight": 1,
               "maxResizeWidth": "180dp",
               "resizeMode": "horizontal",
+              "previewImage": "./assets/images/widget-preview-small.png",
               "updatePeriodMillis": 1800000
             },
             {
               "name": "UsageWidget",
               "label": "ByteUR Usage",
               "description": "Mobile data & Wi-Fi usage at a glance.",
-              "minWidth": "110dp",
+              "minWidth": "160dp",
               "minHeight": "110dp",
-              "targetCellWidth": 2,
+              "targetCellWidth": 3,
               "targetCellHeight": 2,
               "maxResizeWidth": "250dp",
               "resizeMode": "horizontal",
+              "previewImage": "./assets/images/widget-preview-medium.png",
               "updatePeriodMillis": 1800000
             },
             {
@@ -77,9 +79,8 @@
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "180dp",
-              "resizeMode": "horizontal|vertical",
+              "resizeMode": "none",
+              "previewImage": "./assets/images/widget-preview-large.png",
               "updatePeriodMillis": 1800000
             }
           ]
