@@ -54,8 +54,7 @@
               "targetCellWidth": 2,
               "targetCellHeight": 1,
               "maxResizeWidth": "180dp",
-              "maxResizeHeight": "110dp",
-              "resizeMode": "horizontal|vertical",
+              "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000
             },
             {
@@ -67,8 +66,7 @@
               "targetCellWidth": 2,
               "targetCellHeight": 2,
               "maxResizeWidth": "250dp",
-              "maxResizeHeight": "180dp",
-              "resizeMode": "horizontal|vertical",
+              "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000
             },
             {
@@ -96,7 +94,23 @@
             "enableMinifyInReleaseBuilds": true
           }
         }
-      ]
+      ],
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "shortcut_history": {
+              "foregroundImage": "./assets/images/shortcut-history.png",
+              "backgroundColor": "#208AEF"
+            },
+            "shortcut_settings": {
+              "foregroundImage": "./assets/images/shortcut-settings.png",
+              "backgroundColor": "#60646C"
+            }
+          }
+        }
+      ],
+      "./plugins/withQuickActionIconKeep"
     ],
     "experiments": {
       "typedRoutes": true,
