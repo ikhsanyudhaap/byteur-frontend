@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { LogoMark } from '@/components/logo-mark';
 import { PressScale } from '@/components/press-scale';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -74,6 +75,9 @@ export default function HomeScreen() {
             <View style={styles.radarCore} />
           </View>
 
+          <View style={styles.heroLogoWrap}>
+            <LogoMark size={104} color="#FFFFFF" />
+          </View>
           <ThemedText type="subtitle" style={[styles.heroTitle, styles.onGradientText]}>
             {t('home.title')}
           </ThemedText>
@@ -182,8 +186,23 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     opacity: 1,
+    fontSize: 26,
     letterSpacing: -0.5,
     textAlign: 'center',
+  },
+  // LogoMark's own SVG content only fills the middle ~55% of its square box
+  // (the mark is a grounded dot with arcs fanning above it, not a
+  // full-bleed glyph) — so its box carries ~22% of invisible transparent
+  // padding top and bottom that the surrounding layout gap/padding can't
+  // see. Negative margins pull the *visible* ink up to cancel that out:
+  // marginTop matches the top card-edge-to-icon gap to the bottom
+  // card-edge-to-subtitle gap (which has no such hidden padding), and
+  // marginBottom tightens the icon-to-title gap specifically, on top of
+  // that same correction.
+  heroLogoWrap: {
+    alignItems: 'center',
+    marginTop: -22,
+    marginBottom: -18,
   },
   heroSubtitle: {
     opacity: 0.9,
