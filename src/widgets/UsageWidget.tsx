@@ -5,62 +5,176 @@
 // memoization hook. The directive above opts the file out of that
 // compilation (must stay the literal first line).
 
-import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
+
+import { ByteurMark, CellularIcon, WifiIcon } from './widgetIcons';
+import { widgetScale } from './widgetScale';
+
+// Ionicons glyphs read noticeably bigger than their nominal size next to
+// body text (same ratio Home/History's real `<Ionicons size={16}/>` next to
+// ~14px text uses) — applied to the row icons' base size before scaling.
+// The ByteUR mark needs an even bigger multiplier: its own source SVG has
+// much more internal transparent padding than an Ionicons glyph (by design,
+// built as part of a taller stacked lockup, not a tight icon glyph), so at
+// a 1:1 size it reads visibly smaller than the title text it replaces.
+const ROW_ICON_RATIO = 1.15;
+const TITLE_MARK_RATIO = 1.4;
 
 export type UsageWidgetProps = {
   mobileLabel: string;
+  // Short form ("Mobile" vs. "Mobile Data" / "Seluler" vs. "Data Seluler")
+  // — only UsageWidgetSmall.tsx uses it, Medium/Large have room for the
+  // full label.
+  mobileShortLabel: string;
   wifiLabel: string;
   mobileText: string;
   wifiText: string;
   gradientColors: readonly [string, string];
+  // Live dp size from WidgetInfo — optional since widgetData.ts's snapshot
+  // (the data-only half of these props) is built before any instance's
+  // size is known; each renderer (widgetTaskHandler.tsx/refreshWidgets.tsx)
+  // fills these in per-instance right before render.
+  width?: number;
+  height?: number;
 };
 
-// Each side gets an equal flex share (rather than label/value sized purely
-// by their own content) so both have a real bound to shrink against —
-// `adjustsFontSizeToFit` only has something to fit *into* once its
-// container has a measured width, not an unbounded wrap_content one. This
-// is what makes the row hold up both at the small 2x2 default and at
-// whatever larger size the user drags the widget to, instead of guessing
-// one fixed layout for a single size.
+// app.json's registered default for this provider (2x2 / 110x110dp) — the
+// baseline widgetScale() grows font sizes up from.
+const DEFAULT_WIDTH = 110;
+const DEFAULT_HEIGHT = 110;
+
+// Real bug hit adding the icon, and it turned out to be deeper than nesting
+// — checked this library's Android source
+// (builder/widget/BaseWidget.java#setMarginAndFlex): `flex: N` only sets
+// `LinearLayout.LayoutParams.weight`, it never sets `width: 0` the way real
+// CSS flexbox (and RN's own flex) implicitly does. Without `width: 0`,
+// Android's LinearLayout only distributes *leftover* space by weight after
+// every child first measures at its own natural `wrap_content` size — a
+// weighted child with real content doesn't get force-shrunk to an equal
+// share, it keeps its full natural width and only grows further if there's
+// space left over.
 //
-// `icon` prefixes the label as plain text (same recipe UsageWidgetSmall
-// already uses) rather than a real icon glyph — TextWidget/FlexWidget have
-// no icon-font rendering support, there's no Ionicons equivalent available
-// in this headless RemoteViews tree. Keeps the widget visually consistent
-// with both the in-app UsageRow (which does have a real cellular/wifi icon)
-// and the Small widget variant, which already had this emoji.
-function UsageRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+// Both sides used to split 50/50 (`flex: 1, width: 0` on both). That fixed
+// the overlap, but caused a different real bug: the *value* — the one piece
+// of text that should always read as the hero number, same as Home's own
+// `UsageRow` (`value/label` font-size ratio there is ~2.3x, not the ~1.3x
+// this widget had) — got bound to a fixed half-width box too, so a longer
+// string ("1.2 GB") autosize-shrank while a shorter one in the other row
+// ("0 MB") didn't, at the identical font size (confirmed on-device: the two
+// rows' totals visibly different sizes in the same widget). Fixed by making
+// only the icon+label side `flex: 1, width: 0` (it's secondary info, fine to
+// shrink) and leaving `value` as a bare, unwrapped `TextWidget` — with only
+// one weighted sibling in the row, Android measures `value` at its own full
+// natural width first and gives 100% of what's left to the label side, so
+// the total never shrinks due to layout.
+//
+// That in turn pushed the exact same bug class onto the label: its
+// available width is now "whatever's left after the *other* row's value
+// takes its own natural width" — "0 MB" (row 1) leaves a wider leftover than
+// "1.6 GB" (row 2), so "Mobile Data" and "Wi-Fi" got independently
+// autosize-shrunk by different amounts (confirmed on-device: "Mobile Data"
+// visibly smaller than "Wi-Fi" in the same widget). On a hard resize this
+// got worse, not just inconsistent — checked `TextWidget.java`'s autosize
+// call (`setAutoSizeTextTypeUniformWithConfiguration(1, fontSize, 1, unit)`):
+// the *minimum* floor is 1sp, so a squeezed-enough label column collapsed
+// to a barely-visible sliver instead of degrading gracefully (confirmed
+// on-device: a stretched instance showed "Mobile Data" as a tiny floating
+// fragment and "Wi-Fi" essentially invisible). Fixed by dropping
+// `adjustsFontSizeToFit` from the label entirely — every row now renders it
+// at the exact same fixed, scale-driven size no matter what the sibling row
+// looks like, with `truncate="END"` as the fallback for a genuinely
+// too-tight row instead of silently shrinking to nothing.
+//
+// Same bug, still live on `value`: a bare `TextWidget` with no width of its
+// own still gets re-measured against whatever the final resolved row layout
+// turns out to be, and with `adjustsFontSizeToFit` still on, two different
+// strings ("0 MB" vs. "2.1 GB") rendered at different sizes in the same
+// widget (confirmed on-device — "being unbounded" didn't make it immune,
+// only made the overlap/truncation bug go away). Dropped
+// `adjustsFontSizeToFit` from `value` too, for the identical reason as the
+// label — base sizes were also reduced across every tier per explicit ask
+// ("feels cramped"), which doubles as extra headroom so `truncate="END"`
+// essentially never has to actually engage for realistic `formatBytes`
+// output. `value`'s base size was then set equal to `label`'s (13 for both)
+// per a later explicit ask — this abandons the "value as hero number"
+// framing above in favor of both reading at the same size.
+//
+// `value` was briefly given a `flex: 1, width: 0` bound (to protect a long
+// value at an extreme squeeze, since a bare sibling has nothing for
+// `truncate="END"` to truncate against) — tried both an even 50/50 and a
+// 1.5:1-favoring-label split, and *both* regressed the common case: capping
+// value's column to a fixed share, even a generous one, ate into the
+// label's room enough that "Mobile Data" started truncating even at the
+// widget's ordinary, non-squeezed default size (confirmed on-device,
+// explicitly reported and reverted per direct ask — the normal case
+// matters more than the rare extreme-squeeze one). Back to `value` as a
+// bare, unbound `TextWidget`: it always gets its own full natural width,
+// and the icon+label side (the sole weighted sibling again) absorbs
+// whatever's left — exactly the structure that was already confirmed
+// correct at normal sizes for most of this session. The tradeoff this
+// reintroduces: a *very* long value at a *very* narrow resize has no
+// explicit bound to truncate against and could overflow — accepted as the
+// lesser problem.
+function UsageRow({
+  icon,
+  label,
+  value,
+  scale,
+}: {
+  icon: number;
+  label: string;
+  value: string;
+  scale: number;
+}) {
+  const iconSize = Math.round(10 * ROW_ICON_RATIO * scale);
   return (
     <FlexWidget
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         width: 'match_parent',
+        // Without this, a truncated label (`truncate="END"`) fills right up
+        // to its column's own boundary with no breathing room before the
+        // value starts — confirmed on-device, a squeezed row showed
+        // "Mobile …0 MB" touching. Wasn't visible before this was a fixed
+        // size + truncate, since the old autosize-shrunk label rarely used
+        // its full column width. `UsageWidgetSmall.tsx`'s row already had
+        // this on its own outer row; this one and UsageWidgetLarge.tsx's
+        // didn't.
+        flexGap: Math.round(4 * scale),
       }}>
-      <FlexWidget style={{ flex: 1 }}>
-        <TextWidget
-          text={`${icon} ${label}`}
-          maxLines={1}
-          style={{
-            fontSize: 15,
-            color: 'rgba(255, 255, 255, 0.9)',
-            fontWeight: '600',
-            adjustsFontSizeToFit: true,
-          }}
-        />
+      <FlexWidget
+        style={{
+          flex: 1,
+          width: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexGap: Math.round(4 * scale),
+        }}>
+        <ImageWidget image={icon} imageWidth={iconSize} imageHeight={iconSize} />
+        <FlexWidget style={{ flex: 1, width: 0 }}>
+          <TextWidget
+            text={label}
+            maxLines={1}
+            truncate="END"
+            style={{
+              fontSize: Math.round(10 * scale),
+              color: 'rgba(255, 255, 255, 0.9)',
+              fontWeight: '600',
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
-      <FlexWidget style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <TextWidget
-          text={value}
-          maxLines={1}
-          style={{
-            fontSize: 20,
-            color: '#FFFFFF',
-            fontWeight: '800',
-            adjustsFontSizeToFit: true,
-          }}
-        />
-      </FlexWidget>
+      <TextWidget
+        text={value}
+        maxLines={1}
+        truncate="END"
+        style={{
+          fontSize: Math.round(12 * scale),
+          color: '#FFFFFF',
+          fontWeight: '800',
+        }}
+      />
     </FlexWidget>
   );
 }
@@ -68,13 +182,21 @@ function UsageRow({ icon, label, value }: { icon: string; label: string; value: 
 // Headless widget tree — no React Context (ThemeContext/I18nContext) is
 // available here, so every value this renders comes in as a prop already
 // resolved by widgetData.ts's own AsyncStorage/native-module reads.
+//
+// `width`/`height` are the widget's *current* dp size (from WidgetInfo,
+// passed by widgetTaskHandler.tsx/refreshWidgets.tsx) — default to the
+// registered default size so a caller that doesn't yet have live dimensions
+// (there currently isn't one, but keeps this safe) renders at scale 1.
 export function UsageWidget({
   mobileLabel,
   wifiLabel,
   mobileText,
   wifiText,
   gradientColors,
+  width = DEFAULT_WIDTH,
+  height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
+  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.6, 'width');
   return (
     <FlexWidget
       clickAction="REFRESH"
@@ -84,7 +206,8 @@ export function UsageWidget({
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        padding: 16,
+        paddingHorizontal: 18,
+        paddingVertical: 16,
         borderRadius: 20,
         backgroundGradient: {
           from: gradientColors[0] as `#${string}`,
@@ -97,34 +220,37 @@ export function UsageWidget({
           flexDirection: 'row',
           alignItems: 'center',
           width: 'match_parent',
-          marginBottom: 6,
+          // Compensates the mark's own built-in transparent padding (its
+          // content only fills the middle ~55% of its square box — see
+          // index.tsx's heroLogoWrap comment for the full story) so the gap
+          // from the card's top edge to the *visible* icon roughly matches
+          // the gap from row 2's text to the card's bottom edge, instead of
+          // reading bigger just because the icon's box is taller than its
+          // actual ink.
+          marginTop: -Math.round(27 * TITLE_MARK_RATIO * scale * 0.2),
+          marginBottom: Math.round(6 * scale),
         }}>
-        <FlexWidget style={{ flex: 1 }} />
-        <TextWidget
-          text="ByteUR"
-          maxLines={1}
-          style={{
-            fontSize: 19,
-            color: 'rgba(255, 255, 255, 0.9)',
-            fontWeight: '700',
-            adjustsFontSizeToFit: true,
-          }}
+        <FlexWidget style={{ flex: 1, width: 0 }} />
+        <ImageWidget
+          image={ByteurMark}
+          imageWidth={Math.round(27 * TITLE_MARK_RATIO * scale)}
+          imageHeight={Math.round(27 * TITLE_MARK_RATIO * scale)}
         />
-        <FlexWidget style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <FlexWidget style={{ flex: 1, width: 0, flexDirection: 'row', justifyContent: 'flex-end' }}>
           <TextWidget
             text="⟳"
             maxLines={1}
             style={{
-              fontSize: 15,
+              fontSize: Math.round(13 * scale),
               color: 'rgba(255, 255, 255, 0.75)',
               adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
       </FlexWidget>
-      <UsageRow icon="📱" label={mobileLabel} value={mobileText} />
-      <FlexWidget style={{ height: 6 }} />
-      <UsageRow icon="📶" label={wifiLabel} value={wifiText} />
+      <UsageRow icon={CellularIcon} label={mobileLabel} value={mobileText} scale={scale} />
+      <FlexWidget style={{ height: Math.round(6 * scale) }} />
+      <UsageRow icon={WifiIcon} label={wifiLabel} value={wifiText} scale={scale} />
     </FlexWidget>
   );
 }

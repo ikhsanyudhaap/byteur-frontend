@@ -17,5 +17,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   }
 
   const snapshot = await getWidgetSnapshot();
-  renderWidget(renderUsageWidget(widgetInfo.widgetName, snapshot));
+  renderWidget(
+    renderUsageWidget(widgetInfo.widgetName, {
+      ...snapshot,
+      width: widgetInfo.width,
+      height: widgetInfo.height,
+    }),
+  );
 }
