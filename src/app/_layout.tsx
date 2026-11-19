@@ -24,6 +24,23 @@ import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 
 SplashScreen.preventAutoHideAsync();
+// expo-splash-screen's own native Android exit handler (SplashScreenManager.kt)
+// always fades the splash view's *own* alpha 1->0 over `duration` (400ms
+// default) independently of the `fade` option (iOS-only, confirmed in
+// SplashScreenOptions' own JSDoc) — this is not an Android-12-specific system
+// animation, it's the library's universal implementation, so it ran on every
+// cold launch regardless of entry point. It was only ever noticeable landing
+// on Home (whose own branded gradient card visually blends with the fading
+// splash logo), but reading as a broken "ghost logo over content" overlay
+// when a shortcut routes straight to a busier screen (History) with nothing
+// to mask it — confirmed via the native source, not assumed. It also
+// duplicated `StackFadeIn` below, which already provides its own deliberate
+// ~280ms cover-fade *after* content renders — two independent fades
+// compounding into the same visible glitch. Setting duration to 0 makes the
+// native dismiss instant, leaving `StackFadeIn`'s fade as the only transition
+// the user actually sees, which is what this was designed around from the
+// start.
+SplashScreen.setOptions({ duration: 0 });
 
 // Android home-screen shortcut menu (long-press the app icon): "History" / "Settings".
 // Re-registered whenever the in-app language changes, so labels stay in sync — no role/auth
