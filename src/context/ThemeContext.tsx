@@ -40,7 +40,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme() ?? 'light';
   const [colorSchemePreference, setColorSchemePreferenceState] =
-    useState<ColorSchemePreference>('system');
+    useState<ColorSchemePreference>('light');
   const [gradientVariant, setGradientVariantState] = useState<GradientVariantKey>(
     DEFAULT_GRADIENT_VARIANT,
   );
