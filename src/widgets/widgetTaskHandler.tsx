@@ -4,11 +4,13 @@ import { renderUsageWidget } from './refreshWidgets';
 import { getWidgetSnapshot } from './widgetData';
 
 // Every action except WIDGET_DELETED needs a fresh render. WIDGET_CLICK is
-// included on purpose — tap-to-refresh (this widget's only interaction) is
-// just "render with the latest snapshot," the same work WIDGET_UPDATE does,
-// not a separate code path. WIDGET_RESIZED is handled the same way too —
-// adjustsFontSizeToFit needs a fresh render pass to actually re-measure
-// against the new size, it doesn't happen automatically on a resize alone.
+// included on purpose — a tap on the refresh icon (Medium/Large) or
+// anywhere on Small (its only interaction; Medium/Large's own card body
+// uses the special `OPEN_APP` clickAction instead, which opens the app
+// natively and never reaches this handler at all) is just "render with the
+// latest snapshot," the same work WIDGET_UPDATE does, not a separate code
+// path. (All three providers are fixed-size (`resizeMode: "none"`,
+// app.json), so there's no WIDGET_RESIZED to handle.)
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   const { widgetAction, widgetInfo, renderWidget } = props;
 
@@ -17,11 +19,5 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   }
 
   const snapshot = await getWidgetSnapshot();
-  renderWidget(
-    renderUsageWidget(widgetInfo.widgetName, {
-      ...snapshot,
-      width: widgetInfo.width,
-      height: widgetInfo.height,
-    }),
-  );
+  renderWidget(renderUsageWidget(widgetInfo.widgetName, snapshot));
 }

@@ -7,11 +7,10 @@ import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget
 
 import type { UsageWidgetProps } from './UsageWidget';
 import { CellularIcon, WifiIcon } from './widgetIcons';
-import { widgetScale } from './widgetScale';
 
-// app.json's registered default for this provider (2x1 / 110x40dp).
-const DEFAULT_WIDTH = 110;
-const DEFAULT_HEIGHT = 40;
+// This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
+// user-resizable (per explicit ask, after on-device testing found
+// stretching never produced a good result). No live-size scaling.
 
 // Value and label briefly matched 1:1 (same as Medium/Large), but per a
 // later explicit ask the label went back to its own smaller fixed size —
@@ -31,35 +30,18 @@ const LABEL_BASE = 8;
 //
 // Row structure mirrors UsageWidget.tsx's UsageRow: icon and value are both
 // bare (natural-width), only the label in between is `flex: 1, width: 0`
-// and absorbs whatever's left — see that file's UsageRow comment for the
-// full history of why label needs a fixed (non-autosized) size +
-// `truncate="END"` rather than `adjustsFontSizeToFit` (an autosized
-// column's leftover width varies by row, driven by the other text in that
-// row, which independently-autosized made "Mobile"/"Wi-Fi" render at
-// different sizes between rows, confirmed on-device). `value` was briefly
-// given the same `width: 0` bound too (to protect a long value at an
-// extreme squeeze), but that regressed the common case — even a
-// label-favoring split ate into the label's room enough to truncate it at
-// the widget's ordinary default size, reverted per direct ask. Base size
-// also reduced per explicit ask ("feels cramped"), same as the other two
-// tiers.
+// and absorbs whatever's left — see that file's UsageRow comment for why
+// label uses a fixed size + `truncate="END"` rather than
+// `adjustsFontSizeToFit`.
 export function UsageWidgetSmall({
   mobileText,
   wifiText,
   mobileShortLabel,
   wifiLabel,
   gradientColors,
-  width = DEFAULT_WIDTH,
-  height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
-  // `boost: 1.15` — this provider's real resize ceiling (180dp/110dp ≈
-  // 1.64x) fell well short of `maxScale` (1.8), so stretching all the way
-  // to max width grew content less than it could have. The boost makes
-  // growth reach closer to that 1.8 cap by the time it's fully stretched,
-  // per explicit ask ("just a bit bigger").
-  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.8, 'width', 1.15);
-  const iconSize = Math.round(VALUE_BASE * ICON_RATIO * scale);
-  const gap = Math.round(4 * scale);
+  const iconSize = Math.round(VALUE_BASE * ICON_RATIO);
+  const gap = 4;
   return (
     <FlexWidget
       clickAction="REFRESH"
@@ -87,7 +69,7 @@ export function UsageWidgetSmall({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: Math.round(LABEL_BASE * scale),
+              fontSize: LABEL_BASE,
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
             }}
@@ -98,7 +80,7 @@ export function UsageWidgetSmall({
           maxLines={1}
           truncate="END"
           style={{
-            fontSize: Math.round(VALUE_BASE * scale),
+            fontSize: VALUE_BASE,
             color: '#FFFFFF',
             fontWeight: '700',
           }}
@@ -113,7 +95,7 @@ export function UsageWidgetSmall({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: Math.round(LABEL_BASE * scale),
+              fontSize: LABEL_BASE,
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
             }}
@@ -124,7 +106,7 @@ export function UsageWidgetSmall({
           maxLines={1}
           truncate="END"
           style={{
-            fontSize: Math.round(VALUE_BASE * scale),
+            fontSize: VALUE_BASE,
             color: '#FFFFFF',
             fontWeight: '700',
           }}
