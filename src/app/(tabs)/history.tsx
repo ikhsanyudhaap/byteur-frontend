@@ -178,14 +178,14 @@ function FilterChip({
 function MonthPickerPopup({
   visible,
   value,
-  minYear,
+  minimumDate,
   accentColor,
   onClose,
   onSelect,
 }: {
   visible: boolean;
   value: Date;
-  minYear: number;
+  minimumDate: Date;
   accentColor: string;
   onClose: () => void;
   onSelect: (date: Date) => void;
@@ -204,7 +204,7 @@ function MonthPickerPopup({
     if (visible) setYear(value.getFullYear());
   }
 
-  const canGoPrevYear = year > minYear;
+  const canGoPrevYear = year > minimumDate.getFullYear();
   const canGoNextYear = year < now.getFullYear();
 
   return (
@@ -249,6 +249,10 @@ function MonthPickerPopup({
           <View style={styles.monthGrid}>
             {Array.from({ length: 12 }, (_, m) => {
               const future = year > now.getFullYear() || (year === now.getFullYear() && m > now.getMonth());
+              const past =
+                year < minimumDate.getFullYear() ||
+                (year === minimumDate.getFullYear() && m < minimumDate.getMonth());
+              const disabled = future || past;
               const selected = year === value.getFullYear() && m === value.getMonth();
               const label = new Date(year, m, 1).toLocaleDateString(locale === 'id' ? 'id-ID' : 'en-US', {
                 month: 'short',
@@ -257,19 +261,19 @@ function MonthPickerPopup({
                 <PressDim
                   key={m}
                   onPress={() => {
-                    if (future) return;
+                    if (disabled) return;
                     Haptics.selectionAsync();
                     onSelect(new Date(year, m, 1));
                     onClose();
                   }}
-                  disabled={future}
+                  disabled={disabled}
                   accessibilityRole="button"
-                  accessibilityState={{ selected, disabled: future }}
+                  accessibilityState={{ selected, disabled }}
                   accessibilityLabel={label}
                   style={[
                     styles.monthCell,
                     selected && { backgroundColor: accentColor },
-                    future && styles.monthCellDisabled,
+                    disabled && styles.monthCellDisabled,
                   ]}>
                   <ThemedText type="smallBold" style={selected && styles.monthCellTextSelected}>
                     {label}
@@ -623,7 +627,7 @@ export default function HistoryScreen() {
               <MonthPickerPopup
                 visible={monthPickerOpen}
                 value={parseMonthKey(selectedMonth)}
-                minYear={parseMonthKey(oldestMonthKey).getFullYear()}
+                minimumDate={parseMonthKey(oldestMonthKey)}
                 accentColor={accentColor}
                 onClose={() => setMonthPickerOpen(false)}
                 onSelect={(date) => setSelectedMonth(formatMonth(date))}
