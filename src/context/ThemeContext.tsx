@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useColorScheme } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
 
 import {
   Colors,
@@ -82,6 +83,20 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   const scheme: 'light' | 'dark' =
     colorSchemePreference === 'system' ? systemScheme : colorSchemePreference;
+
+  // Android draws its native window background in the gap during screen
+  // transitions (e.g. the per-app push/pop slide) — without this it stays
+  // whatever color the Activity booted with (follows the system's own
+  // dark/light mode via app.json's `userInterfaceStyle: "automatic"`,
+  // independent of this app's own JS-level theme), so a user whose device
+  // is in system dark mode while the app renders its light default saw a
+  // black flash behind every transition. Keep it in sync with the resolved
+  // theme; harmless no-op on iOS/web. Same fix as CalcEI's/CuanDesk's
+  // ThemeContext.tsx — `expo-system-ui` was already a dependency here (an
+  // Expo SDK default), just never actually called.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(Colors[scheme].background);
+  }, [scheme]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
