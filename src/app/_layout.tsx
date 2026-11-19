@@ -4,29 +4,108 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as RouterThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider as RouterThemeProvider,
+} from 'expo-router';
 import { useFonts } from 'expo-font';
+import * as QuickActions from 'expo-quick-actions';
+import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
-import { I18nProvider } from '@/i18n/I18nContext';
+import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 
 SplashScreen.preventAutoHideAsync();
+
+// Android home-screen shortcut menu (long-press the app icon): "History" / "Settings".
+// Re-registered whenever the in-app language changes, so labels stay in sync — no role/auth
+// gating needed here, unlike CalcEI/CuanDesk's versions, since ByteUR has no accounts. Icon
+// keys match app.json's expo-quick-actions androidIcons config (the same time/settings
+// Ionicons glyphs app-tabs.tsx uses for the History/Settings tabs themselves).
+function QuickActionsGate() {
+  const { t } = useI18n();
+
+  useEffect(() => {
+    QuickActions.setItems([
+      { id: 'history', title: t('tabs.history'), icon: 'shortcut_history', params: { target: 'history' } },
+      { id: 'settings', title: t('tabs.settings'), icon: 'shortcut_settings', params: { target: 'settings' } },
+    ]);
+  }, [t]);
+
+  const handleQuickAction = useCallback((action: QuickActions.Action) => {
+    const target = action.params?.target;
+    if (target === 'history' || target === 'settings') {
+      router.push(`/${target}` as any);
+    }
+  }, []);
+  useQuickActionCallback(handleQuickAction);
+
+  return null;
+}
+
+// Ported from CalcEI's `StackFadeIn` (app/_layout.tsx) — fades a flat-colored
+// cover's own opacity out over the first reveal, rather than fading the real
+// content in. Content renders at full opacity immediately and only needs one
+// clean paint; the cheap-to-composite cover is what animates, regardless of
+// how heavy what's underneath is (CalcEI confirmed fading real content on
+// its own very first layout/paint pass was janky on a real device). CalcEI
+// tracks "is this a genuine cold start" explicitly because its root tree
+// conditionally re-renders through a login/lock-screen branch; ByteUR has
+// no such branching, so `StackFadeIn` only ever mounts once per app
+// lifetime by construction — no extra first-mount tracking needed.
+function StackFadeIn({ coverColor, children }: { coverColor: string; children: ReactNode }) {
+  const [coverVisible, setCoverVisible] = useState(true);
+  // `useState`'s lazy initializer (not `useRef(...).current`) — React
+  // Compiler's hooks lint rejects reading a ref's `.current` during render,
+  // even for this common "stable value, created once" pattern.
+  const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 280,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setCoverVisible(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <View style={{ flex: 1 }}>
+      {children}
+      {coverVisible && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: coverColor, opacity }]}
+        />
+      )}
+    </View>
+  );
+}
 
 // (tabs) holds Home/History/Settings; per-app is pushed on top of them
 // (and hides the tab bar) — m4's shared breakdown screen, reachable from
 // both Home ("today") and History (the selected day).
 function RootStack() {
-  const { scheme } = useAppTheme();
+  const { scheme, colors } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="per-app" />
-      </Stack>
+      <StackFadeIn coverColor={colors.background}>
+        <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="per-app" />
+        </Stack>
+      </StackFadeIn>
     </RouterThemeProvider>
   );
 }
@@ -55,6 +134,7 @@ export default function RootLayout() {
     <SQLiteProvider databaseName={HISTORY_DB_NAME} onInit={migrateHistoryDb}>
       <ThemeProvider>
         <I18nProvider>
+          <QuickActionsGate />
           <RootStack />
         </I18nProvider>
       </ThemeProvider>

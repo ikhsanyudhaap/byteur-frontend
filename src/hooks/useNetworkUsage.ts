@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { NetworkUsageTotals } from '@/modules/network-usage-reader';
@@ -36,26 +36,49 @@ export function useNetworkUsage() {
         if (!cancelled) setTotals(next);
       };
 
-      const granted = NetworkUsageReader.hasUsageAccess();
-      setHasAccess(granted);
+      // Re-checks the permission (not just re-fetching totals) and
+      // (re)starts/stops polling to match — shared by the initial run below
+      // and the AppState listener, since both need the exact same logic.
+      const recheckAccess = () => {
+        clearPolling();
+        const granted = NetworkUsageReader.hasUsageAccess();
+        setHasAccess(granted);
+        if (granted) {
+          refreshTotals();
+          intervalRef.current = setInterval(refreshTotals, POLL_INTERVAL_MS);
+        } else {
+          setTotals(ZERO_TOTALS);
+        }
+      };
 
-      if (granted) {
-        refreshTotals();
-        intervalRef.current = setInterval(refreshTotals, POLL_INTERVAL_MS);
-      } else {
-        setTotals(ZERO_TOTALS);
-      }
+      recheckAccess();
+
+      // `useFocusEffect` only fires on an in-app route/tab change — it does
+      // NOT fire when the whole app is backgrounded and foregrounded again,
+      // which is exactly what happens granting Usage Access: that's an
+      // external system Settings screen (`openUsageAccessSettings` below),
+      // not an in-app navigation, so returning from it never re-triggered
+      // this effect and Home kept showing the stale "permission needed"
+      // card even after the permission was actually granted (confirmed
+      // on-device, first-install flow). Re-checking on every foreground
+      // while Home is focused closes that gap; the listener itself is
+      // registered/torn down by this same focus effect, so it's inert
+      // whenever a different tab is active.
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') recheckAccess();
+      });
 
       return () => {
         cancelled = true;
         clearPolling();
+        subscription.remove();
         // The OS-driven `updatePeriodMillis` refresh (app.json) is clamped
         // to a 30-minute floor by Android itself — not something this app
         // can shorten. Pushing an update here instead means the widget
         // catches up to the latest number the moment you leave Home,
         // rather than only whenever that 30-minute timer next fires.
         // Covers all three widget sizes, not just one.
-        if (granted) {
+        if (NetworkUsageReader.hasUsageAccess()) {
           refreshAllWidgets();
         }
       };
