@@ -68,6 +68,8 @@ export const translations = {
       language: 'Language',
       languageEnglish: 'English',
       languageIndonesian: 'Bahasa Indonesia',
+      about: 'About',
+      version: 'Version',
     },
   },
   id: {
@@ -139,6 +141,8 @@ export const translations = {
       language: 'Bahasa',
       languageEnglish: 'English',
       languageIndonesian: 'Bahasa Indonesia',
+      about: 'Tentang',
+      version: 'Versi',
     },
   },
 } as const;

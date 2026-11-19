@@ -3,14 +3,11 @@
     "name": "ByteUR",
     "slug": "byteur",
     "owner": "byteur",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "byteur",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "package": "com.byteur.app",
       "allowBackup": false,
@@ -38,8 +35,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "image": "./assets/images/splash-image.png",
+          "imageWidth": 240
         }
       ],
       "expo-sqlite",

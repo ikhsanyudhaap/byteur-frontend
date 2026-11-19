@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LogoMark } from '@/components/logo-mark';
 import { PressDim } from '@/components/press-dim';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -240,6 +242,22 @@ export default function SettingsScreen() {
               />
             </View>
           </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('settings.about')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <View style={styles.aboutRow}>
+              <LogoMark size={36} color={mixTowardText(accentColor, colors.text)} />
+              <View>
+                <ThemedText type="smallBold">ByteUR</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('settings.version')} {Constants.expoConfig?.version}
+                </ThemedText>
+              </View>
+            </View>
+          </SectionCard>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -361,5 +379,10 @@ const styles = StyleSheet.create({
   },
   swatchLabel: {
     textAlign: 'center',
+  },
+  aboutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
 });
