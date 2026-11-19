@@ -328,7 +328,15 @@ const styles = StyleSheet.create({
   listContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+    // Matched the search row's own paddingTop (Spacing.three/16) before —
+    // that small a buffer gets fully consumed by a tiny scroll, so the
+    // very first item ("Chrome") started clipping into the search box's
+    // bottom edge almost immediately, reading as an abrupt crop rather
+    // than a smooth scroll-through. Spacing.four/24 gives more room to
+    // scroll through before any clipping starts, fixing both the
+    // too-tight-at-rest look and the abrupt-crop-on-scroll look with the
+    // same change.
+    paddingTop: Spacing.four,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
