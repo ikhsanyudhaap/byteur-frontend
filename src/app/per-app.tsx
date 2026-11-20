@@ -240,7 +240,7 @@ export default function PerAppScreen() {
           </View>
         ) : (
           <>
-            <View style={styles.searchRow}>
+            <View style={[styles.searchRow, { borderBottomColor: colors.border }]}>
               <View
                 style={[
                   styles.searchBox,
@@ -328,15 +328,11 @@ const styles = StyleSheet.create({
   listContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.four,
-    // Matched the search row's own paddingTop (Spacing.three/16) before —
-    // that small a buffer gets fully consumed by a tiny scroll, so the
-    // very first item ("Chrome") started clipping into the search box's
-    // bottom edge almost immediately, reading as an abrupt crop rather
-    // than a smooth scroll-through. Spacing.four/24 gives more room to
-    // scroll through before any clipping starts, fixing both the
-    // too-tight-at-rest look and the abrupt-crop-on-scroll look with the
-    // same change.
-    paddingTop: Spacing.four,
+    // Small breathing room after the divider, same rhythm `searchRow` uses
+    // for its own paddingTop right below `header`'s divider — not a
+    // scroll-clip buffer (the divider itself is what the clip disappears
+    // under now), just matching spacing after a divider line.
+    paddingTop: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
@@ -348,6 +344,16 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
+    // The search row is a static sibling above the FlatList, not something
+    // that scrolls with it — list content always ends up scrolling past
+    // underneath it no matter how much buffer precedes the first row (that
+    // was the earlier, wrong fix: more buffer only delays the same clip,
+    // it doesn't remove it). A `borderBottomWidth`, matching `header`'s own
+    // divider right above it, gives the clip a real visual edge to
+    // disappear under instead of slicing mid-row in open space — the same
+    // pattern `header`'s own divider already establishes for the title.
+    paddingBottom: Spacing.three,
+    borderBottomWidth: 1,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     width: '100%',
@@ -420,7 +426,7 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    gap: Spacing.four,
+    justifyContent: 'space-between',
   },
   statText: {
     opacity: 0.7,
