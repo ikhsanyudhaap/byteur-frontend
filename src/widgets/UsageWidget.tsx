@@ -54,8 +54,9 @@ export type UsageWidgetProps = {
 
 // This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
 // user-resizable. The baseline this tier's fonts/icons were tuned against
-// (see widgetScale.ts) — not app.json's registered `minWidth`, which was
-// later dropped to 110dp just to loosen the launcher's placement floor.
+// (see widgetScale.ts), matching app.json's registered `minWidth` again
+// (160dp/3 cells) after a brief 110dp/2-cell detour — widened back out per
+// explicit ask once the narrower card read as too cramped on-device.
 const DEFAULT_WIDTH = 160;
 const DEFAULT_HEIGHT = 110;
 
