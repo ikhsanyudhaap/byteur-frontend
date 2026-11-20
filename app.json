@@ -44,6 +44,12 @@
       [
         "react-native-android-widget",
         {
+          "fonts": [
+            "./assets/fonts/Inter_400Regular.ttf",
+            "./assets/fonts/Inter_600SemiBold.ttf",
+            "./assets/fonts/Inter_700Bold.ttf",
+            "./assets/fonts/Inter_800ExtraBold.ttf"
+          ],
           "widgets": [
             {
               "name": "UsageWidgetSmall",
