@@ -115,7 +115,9 @@ export function UsageWidgetLarge({
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        paddingHorizontal: Math.round(18 * scale),
+        // Flat, not scaled — same reasoning as UsageWidgetSmall.tsx's
+        // paddingHorizontal.
+        paddingHorizontal: 18,
         paddingVertical: 14,
         borderRadius: 20,
         backgroundGradient: {

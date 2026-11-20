@@ -15,7 +15,7 @@
         "android.permission.QUERY_ALL_PACKAGES"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#ECEEFA",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -34,7 +34,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#636ED4",
           "image": "./assets/images/splash-image.png",
           "imageWidth": 240
         }
@@ -84,6 +84,7 @@
           ]
         }
       ],
+      "./plugins/withWidgetPreviewLayout",
       [
         "expo-build-properties",
         {
@@ -100,7 +101,7 @@
           "androidIcons": {
             "shortcut_history": {
               "foregroundImage": "./assets/images/shortcut-history.png",
-              "backgroundColor": "#208AEF"
+              "backgroundColor": "#636ED4"
             },
             "shortcut_settings": {
               "foregroundImage": "./assets/images/shortcut-settings.png",

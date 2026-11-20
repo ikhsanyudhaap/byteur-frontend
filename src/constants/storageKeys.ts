@@ -6,5 +6,5 @@ import type { GradientVariantKey } from './theme';
 // kept in one file so neither side can drift from the other's key names.
 export const COLOR_SCHEME_KEY = 'byteur.colorSchemePreference';
 export const GRADIENT_VARIANT_KEY = 'byteur.gradientVariant';
-export const DEFAULT_GRADIENT_VARIANT: GradientVariantKey = 'ocean';
+export const DEFAULT_GRADIENT_VARIANT: GradientVariantKey = 'electric';
 export const LOCALE_KEY = 'byteur.locale';

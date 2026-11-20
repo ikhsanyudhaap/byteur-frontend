@@ -42,6 +42,10 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
  * the gradient is an accent layer on top of light/dark, not a replacement.
  */
 export const GradientVariants = {
+  // Listed first — the default variant (DEFAULT_GRADIENT_VARIANT,
+  // storageKeys.ts), so it's also the first option shown in Settings'
+  // gradient grid (Object.keys insertion order, settings.tsx).
+  electric: { label: 'Electric', colors: ['#C026D3', '#06B6D4'] as const },
   ocean: { label: 'Ocean', colors: ['#0EA5E9', '#22D3EE'] as const },
   aurora: { label: 'Aurora', colors: ['#7C3AED', '#22D3EE'] as const },
   sunset: { label: 'Sunset', colors: ['#F97316', '#EC4899'] as const },
@@ -49,7 +53,6 @@ export const GradientVariants = {
   nebula: { label: 'Nebula', colors: ['#6D28D9', '#DB2777'] as const },
   crimson: { label: 'Crimson', colors: ['#DC2626', '#F59E0B'] as const },
   midnight: { label: 'Midnight', colors: ['#3730A3', '#2563EB'] as const },
-  electric: { label: 'Electric', colors: ['#C026D3', '#06B6D4'] as const },
   emerald: { label: 'Emerald', colors: ['#047857', '#2DD4BF'] as const },
   solar: { label: 'Solar', colors: ['#B45309', '#DC2626'] as const },
 } as const;

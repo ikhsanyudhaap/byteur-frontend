@@ -57,7 +57,12 @@ export function UsageWidgetSmall({
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        paddingHorizontal: Math.round(16 * scale),
+        // Flat, not scaled by `scale` — matches the pre-session baseline.
+        // Scaling this by the same factor as content both risked
+        // collapsing the label column at high scale (confirmed on-device)
+        // and produced a different padding-to-card-width ratio per tier,
+        // since each tier's `scale` is computed independently.
+        paddingHorizontal: 16,
         paddingVertical: 4,
         borderRadius: 20,
         backgroundGradient: {
