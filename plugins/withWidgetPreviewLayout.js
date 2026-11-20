@@ -31,8 +31,13 @@ const { withDangerousMod, withStringsXml } = require('expo/config-plugins');
 // plain Android layout resource without separately re-copying them there;
 // not worth the extra complexity for a preview-only card.
 
-const ELECTRIC_START = '#C026D3';
-const ELECTRIC_END = '#06B6D4';
+// Darkened 45% via darkenForContrast() — same transform widgetData.ts
+// applies before the real widget ever renders this gradient, so this
+// preview matches what actually ships on the home screen instead of the
+// brighter raw brand color (docs/branding/gen_widget_previews.py's own
+// GRADIENT constant applies the identical transform, same reasoning).
+const ELECTRIC_START = '#6A1574';
+const ELECTRIC_END = '#036475';
 
 const GRADIENT_DRAWABLE = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
