@@ -42,6 +42,18 @@ SplashScreen.preventAutoHideAsync();
 // start.
 SplashScreen.setOptions({ duration: 0 });
 
+// Must match app.json's expo-splash-screen.backgroundColor exactly — the
+// native splash now hides instantly (duration: 0, above), so whatever
+// `StackFadeIn` covers the first frame with has to pick up in the same
+// color the splash left off in. Using the app's own theme background here
+// instead (colors.background, gray) was the real bug: the native splash's
+// purple handed off to a different color *before* any fade had a chance to
+// run, reading as an abrupt snap at the exact moment duration:0 was
+// supposed to make invisible. `StackFadeIn`'s own 280ms fade only smooths
+// the cover-to-content transition that comes after this handoff, not the
+// splash-to-cover one.
+const SPLASH_BACKGROUND_COLOR = '#636ED4';
+
 // Android home-screen shortcut menu (long-press the app icon): "History" / "Settings".
 // Re-registered whenever the in-app language changes, so labels stay in sync — no role/auth
 // gating needed here, unlike CalcEI/CuanDesk's versions, since ByteUR has no accounts. Icon
@@ -114,10 +126,10 @@ function StackFadeIn({ coverColor, children }: { coverColor: string; children: R
 // (and hides the tab bar) — m4's shared breakdown screen, reachable from
 // both Home ("today") and History (the selected day).
 function RootStack() {
-  const { scheme, colors } = useAppTheme();
+  const { scheme } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <StackFadeIn coverColor={colors.background}>
+      <StackFadeIn coverColor={SPLASH_BACKGROUND_COLOR}>
         <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="per-app" />
