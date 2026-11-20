@@ -12,13 +12,15 @@ import {
   ThemeProvider as RouterThemeProvider,
 } from 'expo-router';
 import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
+import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
@@ -42,17 +44,20 @@ SplashScreen.preventAutoHideAsync();
 // start.
 SplashScreen.setOptions({ duration: 0 });
 
-// Must match app.json's expo-splash-screen.backgroundColor exactly — the
-// native splash now hides instantly (duration: 0, above), so whatever
-// `StackFadeIn` covers the first frame with has to pick up in the same
-// color the splash left off in. Using the app's own theme background here
-// instead (colors.background, gray) was the real bug: the native splash's
-// purple handed off to a different color *before* any fade had a chance to
-// run, reading as an abrupt snap at the exact moment duration:0 was
-// supposed to make invisible. `StackFadeIn`'s own 280ms fade only smooths
-// the cover-to-content transition that comes after this handoff, not the
-// splash-to-cover one.
-const SPLASH_BACKGROUND_COLOR = '#636ED4';
+// Android's native SplashScreen API (12+, what app.json's expo-splash-screen
+// config and this app's Theme.App.SplashScreen actually render through) is
+// architecturally icon-on-flat-background only — confirmed by reading
+// expo-splash-screen's own Android plugin source
+// (withAndroidSplashImages.js), which hardcodes `resizeMode: 'contain'` for
+// the composited icon regardless of the `resizeMode` config value; there is
+// no OS-level way to show a true full-bleed custom image as the native
+// splash, on any version of this library. A `resizeMode: "cover"` attempt
+// was reverted after verifying this via a real `expo prebuild` — the
+// generated drawable was still the image shrunk into a small centered icon
+// square, not full-bleed. The native splash's flat `backgroundColor`
+// (`#636ED4`, app.json) and small icon stay exactly as they were — the only
+// place a true full-bleed gradient is achievable is here, in JS, which isn't
+// bound by that native constraint.
 
 // Android home-screen shortcut menu (long-press the app icon): "History" / "Settings".
 // Re-registered whenever the in-app language changes, so labels stay in sync — no role/auth
@@ -80,17 +85,30 @@ function QuickActionsGate() {
   return null;
 }
 
-// Ported from CalcEI's `StackFadeIn` (app/_layout.tsx) — fades a flat-colored
-// cover's own opacity out over the first reveal, rather than fading the real
-// content in. Content renders at full opacity immediately and only needs one
-// clean paint; the cheap-to-composite cover is what animates, regardless of
-// how heavy what's underneath is (CalcEI confirmed fading real content on
-// its own very first layout/paint pass was janky on a real device). CalcEI
+// Ported from CalcEI's `StackFadeIn` (app/_layout.tsx) — fades a cover's own
+// opacity out over the first reveal, rather than fading the real content in.
+// Content renders at full opacity immediately and only needs one clean
+// paint; the cheap-to-composite cover is what animates, regardless of how
+// heavy what's underneath is (CalcEI confirmed fading real content on its
+// own very first layout/paint pass was janky on a real device). CalcEI
 // tracks "is this a genuine cold start" explicitly because its root tree
 // conditionally re-renders through a login/lock-screen branch; ByteUR has
 // no such branching, so `StackFadeIn` only ever mounts once per app
 // lifetime by construction — no extra first-mount tracking needed.
-function StackFadeIn({ coverColor, children }: { coverColor: string; children: ReactNode }) {
+//
+// The cover itself is the full gradient + mark + "ByteUR" wordmark, not a
+// flat color — the only place in the whole launch sequence a true full-bleed
+// gradient is achievable (see the native-splash comment above). Reuses
+// `gradientColors` from `ThemeContext` (not a hardcoded Electric constant),
+// so it follows whatever gradient the user has actually selected, same as
+// every other gradient surface in the app.
+function StackFadeIn({
+  gradientColors,
+  children,
+}: {
+  gradientColors: readonly [string, string];
+  children: ReactNode;
+}) {
   const [coverVisible, setCoverVisible] = useState(true);
   // `useState`'s lazy initializer (not `useRef(...).current`) — React
   // Compiler's hooks lint rejects reading a ref's `.current` during render,
@@ -113,23 +131,46 @@ function StackFadeIn({ coverColor, children }: { coverColor: string; children: R
     <View style={{ flex: 1 }}>
       {children}
       {coverVisible && (
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: coverColor, opacity }]}
-        />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+          <LinearGradient
+            colors={gradientColors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.splashCover}>
+            <LogoMark size={64} />
+            {/* Plain RN Text, not `ThemedText` — always white-on-gradient
+                here, same as every other place the mark+wordmark pair
+                appears, so there's no light/dark resolution to depend on. */}
+            <Text style={styles.splashWordmark}>ByteUR</Text>
+          </LinearGradient>
+        </Animated.View>
       )}
     </View>
   );
 }
 
+const styles = StyleSheet.create({
+  splashCover: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  splashWordmark: {
+    fontFamily: 'Inter_800ExtraBold',
+    fontSize: 28,
+    color: '#FFFFFF',
+  },
+});
+
 // (tabs) holds Home/History/Settings; per-app is pushed on top of them
 // (and hides the tab bar) — m4's shared breakdown screen, reachable from
 // both Home ("today") and History (the selected day).
 function RootStack() {
-  const { scheme } = useAppTheme();
+  const { scheme, gradientColors } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <StackFadeIn coverColor={SPLASH_BACKGROUND_COLOR}>
+      <StackFadeIn gradientColors={gradientColors}>
         <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="per-app" />
