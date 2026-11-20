@@ -24,6 +24,7 @@ import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
+import { darkenForContrast } from '@/utils/color';
 
 SplashScreen.preventAutoHideAsync();
 // expo-splash-screen's own native Android exit handler (SplashScreenManager.kt)
@@ -98,10 +99,10 @@ function QuickActionsGate() {
 //
 // The cover itself is the full gradient + mark + "ByteUR" wordmark, not a
 // flat color — the only place in the whole launch sequence a true full-bleed
-// gradient is achievable (see the native-splash comment above). Reuses
-// `gradientColors` from `ThemeContext` (not a hardcoded Electric constant),
-// so it follows whatever gradient the user has actually selected, same as
-// every other gradient surface in the app.
+// gradient is achievable (see the native-splash comment above). `gradientColors`
+// is caller-supplied (RootStack passes ThemeContext's own value, darkened —
+// see RootStack's comment) so this component itself stays color-agnostic,
+// just like every other gradient surface in the app.
 function StackFadeIn({
   gradientColors,
   children,
@@ -179,9 +180,16 @@ const styles = StyleSheet.create({
 // both Home ("today") and History (the selected day).
 function RootStack() {
   const { scheme, gradientColors } = useAppTheme();
+  // Darkened, not the raw ThemeContext value — same transform Home/History's
+  // hero cards and the widget apply, since this cover has the exact same
+  // white-text-on-gradient contrast need. Keeps the splash-image.png ->
+  // this cover handoff seamless too: splash-image.png's own flat background
+  // is now this same darkened pair's midpoint color (see app.json's
+  // expo-splash-screen.backgroundColor and docs/branding/recolor_splash.py).
+  const coverGradientColors = gradientColors.map((c) => darkenForContrast(c)) as [string, string];
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <StackFadeIn gradientColors={gradientColors}>
+      <StackFadeIn gradientColors={coverGradientColors}>
         <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="per-app" />
