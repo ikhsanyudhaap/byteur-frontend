@@ -9,13 +9,11 @@ import type { UsageWidgetProps } from './UsageWidget';
 import { CellularIcon, WifiIcon } from './widgetIcons';
 import { widgetScale } from './widgetScale';
 
-// Value and label briefly matched 1:1 (same as Medium/Large), but per a
-// later explicit ask the label went back to its own smaller fixed size —
-// unlike Medium/Large's "Mobile Data"/"Wi-Fi", this tier's label is really
-// just a channel tag next to the hero value, not a full caption.
+// Labels dropped per explicit ask — this tier only has room for icon +
+// value, the label text was crowding the value. Icon stays as the channel
+// indicator in the label's place.
 const VALUE_BASE = 9;
 const ICON_RATIO = 0.9;
-const LABEL_BASE = 8;
 
 // This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
 // user-resizable. The baseline this tier's fonts/icons were tuned against
@@ -23,31 +21,20 @@ const LABEL_BASE = 8;
 const DEFAULT_WIDTH = 110;
 const DEFAULT_HEIGHT = 40;
 
-// A 2x1 footprint originally had no room for a label at all — condensed to
-// icon+value-only lines. Per explicit ask, added the short-form label
-// ("Mobile"/"Seluler", not the full "Mobile Data"/"Data Seluler" Medium/
-// Large use — see translations.ts's `home.mobileShort`) so this tier gets
-// the same icon+label+value shape as the bigger ones, just with text short
-// enough to actually fit. "Wi-Fi" was already short enough as-is in both
-// languages, reused directly.
-//
-// Row structure mirrors UsageWidget.tsx's UsageRow: icon and value are both
-// bare (natural-width), only the label in between is `flex: 1, width: 0`
-// and absorbs whatever's left — see that file's UsageRow comment for why
-// label uses a fixed size + `truncate="END"` rather than
-// `adjustsFontSizeToFit`.
+// A 2x1 footprint has room for icon + value only — label tried, but it
+// crowded the value, so it's gone. Icon pinned left, value pinned right
+// (`justifyContent: 'space-between'`) so the value gets the row's full
+// breathing room instead of sitting right against the icon.
 export function UsageWidgetSmall({
   mobileText,
   wifiText,
-  mobileShortLabel,
-  wifiLabel,
   gradientColors,
   width = DEFAULT_WIDTH,
   height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
   const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.8, 'both', 1.15);
   const iconSize = Math.round(VALUE_BASE * ICON_RATIO * scale);
-  const gap = Math.round(4 * scale);
+  const rowGap = Math.round(6 * scale);
   return (
     <FlexWidget
       clickAction="REFRESH"
@@ -62,8 +49,8 @@ export function UsageWidgetSmall({
         // collapsing the label column at high scale (confirmed on-device)
         // and produced a different padding-to-card-width ratio per tier,
         // since each tier's `scale` is computed independently.
-        paddingHorizontal: 16,
-        paddingVertical: 4,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
         borderRadius: 20,
         backgroundGradient: {
           from: gradientColors[0] as `#${string}`,
@@ -72,20 +59,13 @@ export function UsageWidgetSmall({
         },
       }}>
       <FlexWidget
-        style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', flexGap: gap }}>
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
         <ImageWidget image={CellularIcon} imageWidth={iconSize} imageHeight={iconSize} />
-        <FlexWidget style={{ flex: 1, width: 0 }}>
-          <TextWidget
-            text={mobileShortLabel}
-            maxLines={1}
-            truncate="END"
-            style={{
-              fontSize: Math.round(LABEL_BASE * scale),
-              color: 'rgba(255, 255, 255, 0.9)',
-              fontWeight: '600',
-            }}
-          />
-        </FlexWidget>
         <TextWidget
           text={mobileText}
           maxLines={1}
@@ -94,24 +74,20 @@ export function UsageWidgetSmall({
             fontSize: Math.round(VALUE_BASE * scale),
             color: '#FFFFFF',
             fontWeight: '700',
+            fontFamily: 'Inter_700Bold',
           }}
         />
       </FlexWidget>
+      {/* Gap between the Mobile and Wi-Fi rows, per explicit ask. */}
+      <FlexWidget style={{ height: rowGap }} />
       <FlexWidget
-        style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', flexGap: gap }}>
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
         <ImageWidget image={WifiIcon} imageWidth={iconSize} imageHeight={iconSize} />
-        <FlexWidget style={{ flex: 1, width: 0 }}>
-          <TextWidget
-            text={wifiLabel}
-            maxLines={1}
-            truncate="END"
-            style={{
-              fontSize: Math.round(LABEL_BASE * scale),
-              color: 'rgba(255, 255, 255, 0.9)',
-              fontWeight: '600',
-            }}
-          />
-        </FlexWidget>
         <TextWidget
           text={wifiText}
           maxLines={1}
@@ -120,6 +96,7 @@ export function UsageWidgetSmall({
             fontSize: Math.round(VALUE_BASE * scale),
             color: '#FFFFFF',
             fontWeight: '700',
+            fontFamily: 'Inter_700Bold',
           }}
         />
       </FlexWidget>

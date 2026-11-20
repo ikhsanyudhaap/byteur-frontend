@@ -19,19 +19,26 @@ import { widgetScale } from './widgetScale';
 // size it reads visibly smaller than the title text it replaces.
 const ROW_ICON_RATIO = 1.15;
 const TITLE_MARK_RATIO = 1.4;
+// Row label/value base sizes — the row icon tracks LABEL_BASE (via
+// ROW_ICON_RATIO), same pairing UsageWidgetSmall.tsx uses.
+const LABEL_BASE = 9;
+const VALUE_BASE = 10;
 // The refresh glyph's own tap target — sized bigger than the glyph for a
 // comfortable hit area, round so the press ripple (see the FlexWidget
 // below) reads as a circle hugging just the icon, not the whole flex:1
 // spacer it used to sit in (confirmed on-device: without a bounded, round
 // box, the ripple/press highlight matches the clickable view's own bounds,
-// which stretched across the entire right half of the title row).
-const REFRESH_HIT_SIZE = 24;
+// which stretched across the entire right half of the title row). Tightened
+// from 24, then 20→19 per a direct ask.
+const REFRESH_HIT_SIZE = 19;
 
 export type UsageWidgetProps = {
+  // Full form ("Mobile Data" / "Data Seluler") — only UsageWidgetLarge.tsx
+  // uses it now, the only tier with room for the full label.
   mobileLabel: string;
-  // Short form ("Mobile" vs. "Mobile Data" / "Seluler" vs. "Data Seluler")
-  // — only UsageWidgetSmall.tsx uses it, Medium/Large have room for the
-  // full label.
+  // Short form ("Mobile" / "Seluler") — used by this file's own UsageWidget
+  // (Medium) per explicit ask; UsageWidgetSmall.tsx dropped its label
+  // entirely rather than using this.
   mobileShortLabel: string;
   wifiLabel: string;
   mobileText: string;
@@ -81,7 +88,7 @@ function UsageRow({
   value: string;
   scale: number;
 }) {
-  const iconSize = Math.round(10 * ROW_ICON_RATIO * scale);
+  const iconSize = Math.round(LABEL_BASE * ROW_ICON_RATIO * scale);
   return (
     <FlexWidget
       style={{
@@ -105,9 +112,10 @@ function UsageRow({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: Math.round(10 * scale),
+              fontSize: Math.round(LABEL_BASE * scale),
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
+              fontFamily: 'Inter_600SemiBold',
             }}
           />
         </FlexWidget>
@@ -117,9 +125,10 @@ function UsageRow({
         maxLines={1}
         truncate="END"
         style={{
-          fontSize: Math.round(12 * scale),
+          fontSize: Math.round(VALUE_BASE * scale),
           color: '#FFFFFF',
           fontWeight: '800',
+          fontFamily: 'Inter_800ExtraBold',
         }}
       />
     </FlexWidget>
@@ -130,7 +139,10 @@ function UsageRow({
 // available here, so every value this renders comes in as a prop already
 // resolved by widgetData.ts's own AsyncStorage/native-module reads.
 export function UsageWidget({
-  mobileLabel,
+  // Per explicit ask, this tier's Mobile row uses the short "Mobile"/
+  // "Seluler" label (same one UsageWidgetSmall.tsx used) instead of the
+  // full "Mobile Data" — Large keeps the full label unchanged.
+  mobileShortLabel,
   wifiLabel,
   mobileText,
   wifiText,
@@ -150,8 +162,8 @@ export function UsageWidget({
         justifyContent: 'center',
         // Flat, not scaled — same reasoning as UsageWidgetSmall.tsx's
         // paddingHorizontal.
-        paddingHorizontal: 18,
-        paddingVertical: 16,
+        paddingHorizontal: 22,
+        paddingVertical: 14,
         borderRadius: 20,
         backgroundGradient: {
           from: gradientColors[0] as `#${string}`,
@@ -198,13 +210,38 @@ export function UsageWidget({
               style={{
                 fontSize: Math.round(13 * scale),
                 color: 'rgba(255, 255, 255, 0.75)',
-                adjustsFontSizeToFit: true,
+                fontFamily: 'Inter_400Regular',
+                // The outer circle's alignItems/justifyContent center the
+                // TextWidget's own box within the circle, not the glyph
+                // within that box — this library's TextWidget only calls
+                // Android's `setGravity()` when `textAlign` is set
+                // (confirmed in TextWidget.java), so without it the glyph
+                // kept Android's default top/start gravity inside its own
+                // box, reading as bottom-heavy/off-center within the circle.
+                // `adjustsFontSizeToFit` dropped too — confirmed on-device
+                // that `textAlign: 'center'` alone fixed horizontal
+                // centering but left the glyph ~17px below true vertical
+                // center; Android's autosize measurement changes how the
+                // TextView resolves its own bounds in a way plain
+                // gravity-centering doesn't fully account for. Not needed
+                // anyway now that the circle is a comfortable fixed size
+                // the fixed fontSize always fits inside.
+                textAlign: 'center',
+                // Confirmed on-device even with the two fixes above: the
+                // glyph still sits visibly low in the circle — the "⟳"
+                // character's own font-rendered line box isn't vertically
+                // centered on its ink, same class of "icon has built-in
+                // padding the layout can't see" issue already handled for
+                // the ByteUR mark above with a manual offset. 0.25 got it
+                // close but still measurably low; bumped to 0.33, same fix
+                // applied to UsageWidgetLarge.tsx's refresh glyph.
+                marginTop: -Math.round(13 * scale * 0.33),
               }}
             />
           </FlexWidget>
         </FlexWidget>
       </FlexWidget>
-      <UsageRow icon={CellularIcon} label={mobileLabel} value={mobileText} scale={scale} />
+      <UsageRow icon={CellularIcon} label={mobileShortLabel} value={mobileText} scale={scale} />
       <FlexWidget style={{ height: Math.round(6 * scale) }} />
       <UsageRow icon={WifiIcon} label={wifiLabel} value={wifiText} scale={scale} />
     </FlexWidget>
