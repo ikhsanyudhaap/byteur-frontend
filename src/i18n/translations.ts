@@ -129,8 +129,8 @@ export const translations = {
       flaggedBadge: 'Penggunaan latar belakang tinggi',
       flaggedBadgeMobile: 'Latar belakang Data Seluler tinggi',
       flaggedBadgeWifi: 'Latar belakang Wi-Fi tinggi',
-      foreground: 'Latar depan',
-      background: 'Latar belakang',
+      foreground: 'Latar Depan',
+      background: 'Latar Belakang',
     },
     settings: {
       title: 'Pengaturan',
