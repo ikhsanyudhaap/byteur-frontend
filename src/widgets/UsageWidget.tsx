@@ -29,8 +29,13 @@ const VALUE_BASE = 10;
 // spacer it used to sit in (confirmed on-device: without a bounded, round
 // box, the ripple/press highlight matches the clickable view's own bounds,
 // which stretched across the entire right half of the title row). Tightened
-// from 24, then 20→19 per a direct ask.
-const REFRESH_HIT_SIZE = 19;
+// from 24, then 20→19 per a direct ask — that 19 was tuned while Medium's
+// width (110dp) didn't match DEFAULT_WIDTH (160dp), flooring `scale` at 1.
+// Now that Medium is back to its registered 160dp, `scale` floats up to
+// 1.15, inflating the untouched 19 along with it (19dp -> 22dp) and reading
+// oversized on-device — rescaled down to compensate, same target circle
+// size as before.
+const REFRESH_HIT_SIZE = 15;
 
 export type UsageWidgetProps = {
   // Full form ("Mobile Data" / "Data Seluler") — only UsageWidgetLarge.tsx
