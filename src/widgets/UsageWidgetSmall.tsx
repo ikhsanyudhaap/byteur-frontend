@@ -13,7 +13,7 @@ import { widgetScale } from './widgetScale';
 // value, the label text was crowding the value. Icon stays as the channel
 // indicator in the label's place.
 const VALUE_BASE = 9;
-const ICON_RATIO = 0.9;
+const ICON_RATIO = 1.0;
 
 // This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
 // user-resizable. The baseline this tier's fonts/icons were tuned against
