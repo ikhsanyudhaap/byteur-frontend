@@ -161,20 +161,20 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
         <ThemedText type="small" style={styles.statText}>
           {t('home.mobileData')}: {formatBytes(app.mobileTotalBytes)}
         </ThemedText>
-        <ThemedText type="small" style={styles.statText}>
-          {t('home.wifi')}: {formatBytes(app.wifiTotalBytes)}
-        </ThemedText>
-      </View>
-      {/* The badge (or lack of one) is driven entirely by the background
-          portion of these numbers, not the totals above — surfacing it is
-          what actually lets someone verify the flag is working, instead of
-          just trusting a total-vs-badge mismatch that looks wrong at a
-          glance but usually just means the traffic was foreground. Combined
-          across both channels (not split per-channel like the row above)
-          to stay one short line per app in a long list. */}
-      <View style={styles.statsRow}>
+        {/* The badge (or lack of one) is driven entirely by the background
+            portion of these numbers, not the totals on this side — surfacing
+            it is what actually lets someone verify the flag is working,
+            instead of just trusting a total-vs-badge mismatch that looks
+            wrong at a glance but usually just means the traffic was
+            foreground. Combined across both channels (not split per-channel
+            like Mobile Data/Wi-Fi) to stay one short line per app. */}
         <ThemedText type="small" style={styles.backgroundStatText}>
           {t('perApp.foreground')}: {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes)}
+        </ThemedText>
+      </View>
+      <View style={styles.statsRow}>
+        <ThemedText type="small" style={styles.statText}>
+          {t('home.wifi')}: {formatBytes(app.wifiTotalBytes)}
         </ThemedText>
         <ThemedText type="small" style={styles.backgroundStatText}>
           {t('perApp.background')}: {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes)}
@@ -428,10 +428,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  // Smaller than the shared `small` type's 14/20 (ThemedText) — a per-row
+  // override, not a change to `small` itself, since that type is shared
+  // app-wide. Keeps these two value rows from reading as cramped once a
+  // row holds 4 stat values across 2 lines, without shrinking the app
+  // name above (`rowLabel`, `type="smallBold"`, untouched at 14).
   statText: {
     opacity: 0.7,
+    fontSize: 12,
+    lineHeight: 17,
   },
   backgroundStatText: {
     opacity: 0.5,
+    fontSize: 12,
+    lineHeight: 17,
   },
 });
