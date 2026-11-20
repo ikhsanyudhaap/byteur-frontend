@@ -18,7 +18,7 @@ import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
@@ -114,6 +114,19 @@ function StackFadeIn({
   // Compiler's hooks lint rejects reading a ref's `.current` during render,
   // even for this common "stable value, created once" pattern.
   const [opacity] = useState(() => new Animated.Value(1));
+  // Sized as a fraction of real screen height, not a fixed dp constant — the
+  // fixed `size={64}` this used to be read disproportionately small/low on a
+  // real device next to `docs/branding/gen_splash_fullbleed.py`'s own design
+  // reference (`docs/branding/splash-image.png`, the abandoned full-bleed
+  // native-splash mockup this JS cover was built to visually match — see
+  // that script's own "NOT WIRED UP" header comment), whose mark/gap/
+  // wordmark are 300/40/100px on a 2400px-tall canvas: 12.5%/1.67%/4.17% of
+  // height. Reusing those exact ratios here keeps the two compositions
+  // proportionally identical regardless of the real device's screen size.
+  const { height: screenHeight } = useWindowDimensions();
+  const markSize = Math.round(screenHeight * 0.125);
+  const markGap = Math.round(screenHeight * (40 / 2400));
+  const wordmarkSize = Math.round(screenHeight * (100 / 2400));
 
   useEffect(() => {
     Animated.timing(opacity, {
@@ -136,12 +149,12 @@ function StackFadeIn({
             colors={gradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.splashCover}>
-            <LogoMark size={64} />
+            style={[styles.splashCover, { gap: markGap }]}>
+            <LogoMark size={markSize} />
             {/* Plain RN Text, not `ThemedText` — always white-on-gradient
                 here, same as every other place the mark+wordmark pair
                 appears, so there's no light/dark resolution to depend on. */}
-            <Text style={styles.splashWordmark}>ByteUR</Text>
+            <Text style={[styles.splashWordmark, { fontSize: wordmarkSize }]}>ByteUR</Text>
           </LinearGradient>
         </Animated.View>
       )}
@@ -154,11 +167,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
   },
   splashWordmark: {
     fontFamily: 'Inter_800ExtraBold',
-    fontSize: 28,
     color: '#FFFFFF',
   },
 });
