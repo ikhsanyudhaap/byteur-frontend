@@ -7,10 +7,7 @@ import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget
 
 import type { UsageWidgetProps } from './UsageWidget';
 import { CellularIcon, WifiIcon } from './widgetIcons';
-
-// This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
-// user-resizable (per explicit ask, after on-device testing found
-// stretching never produced a good result). No live-size scaling.
+import { widgetScale } from './widgetScale';
 
 // Value and label briefly matched 1:1 (same as Medium/Large), but per a
 // later explicit ask the label went back to its own smaller fixed size —
@@ -19,6 +16,12 @@ import { CellularIcon, WifiIcon } from './widgetIcons';
 const VALUE_BASE = 9;
 const ICON_RATIO = 0.9;
 const LABEL_BASE = 8;
+
+// This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
+// user-resizable. The baseline this tier's fonts/icons were tuned against
+// (see widgetScale.ts), not app.json's registered `minWidth`.
+const DEFAULT_WIDTH = 110;
+const DEFAULT_HEIGHT = 40;
 
 // A 2x1 footprint originally had no room for a label at all — condensed to
 // icon+value-only lines. Per explicit ask, added the short-form label
@@ -39,9 +42,12 @@ export function UsageWidgetSmall({
   mobileShortLabel,
   wifiLabel,
   gradientColors,
+  width = DEFAULT_WIDTH,
+  height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
-  const iconSize = Math.round(VALUE_BASE * ICON_RATIO);
-  const gap = 4;
+  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 1.8, 'both', 1.15);
+  const iconSize = Math.round(VALUE_BASE * ICON_RATIO * scale);
+  const gap = Math.round(4 * scale);
   return (
     <FlexWidget
       clickAction="REFRESH"
@@ -51,7 +57,7 @@ export function UsageWidgetSmall({
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        paddingHorizontal: 16,
+        paddingHorizontal: Math.round(16 * scale),
         paddingVertical: 4,
         borderRadius: 20,
         backgroundGradient: {
@@ -69,7 +75,7 @@ export function UsageWidgetSmall({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: LABEL_BASE,
+              fontSize: Math.round(LABEL_BASE * scale),
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
             }}
@@ -80,7 +86,7 @@ export function UsageWidgetSmall({
           maxLines={1}
           truncate="END"
           style={{
-            fontSize: VALUE_BASE,
+            fontSize: Math.round(VALUE_BASE * scale),
             color: '#FFFFFF',
             fontWeight: '700',
           }}
@@ -95,7 +101,7 @@ export function UsageWidgetSmall({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: LABEL_BASE,
+              fontSize: Math.round(LABEL_BASE * scale),
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
             }}
@@ -106,7 +112,7 @@ export function UsageWidgetSmall({
           maxLines={1}
           truncate="END"
           style={{
-            fontSize: VALUE_BASE,
+            fontSize: Math.round(VALUE_BASE * scale),
             color: '#FFFFFF',
             fontWeight: '700',
           }}

@@ -32,7 +32,12 @@ export async function refreshAllWidgets() {
   for (const widgetName of WIDGET_NAMES) {
     requestWidgetUpdate({
       widgetName,
-      renderWidget: async () => renderUsageWidget(widgetName, snapshot),
+      renderWidget: async (widgetInfo) =>
+        renderUsageWidget(widgetName, {
+          ...snapshot,
+          width: widgetInfo.width,
+          height: widgetInfo.height,
+        }),
     });
   }
 }

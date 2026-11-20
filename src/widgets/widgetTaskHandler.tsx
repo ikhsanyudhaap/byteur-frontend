@@ -10,7 +10,9 @@ import { getWidgetSnapshot } from './widgetData';
 // natively and never reaches this handler at all) is just "render with the
 // latest snapshot," the same work WIDGET_UPDATE does, not a separate code
 // path. (All three providers are fixed-size (`resizeMode: "none"`,
-// app.json), so there's no WIDGET_RESIZED to handle.)
+// app.json), so there's no WIDGET_RESIZED to handle — `width`/`height` are
+// still threaded through so each tier's fonts/icons can fit to whatever box
+// the launcher actually placed it at, see widgetScale.ts.)
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   const { widgetAction, widgetInfo, renderWidget } = props;
 
@@ -19,5 +21,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   }
 
   const snapshot = await getWidgetSnapshot();
-  renderWidget(renderUsageWidget(widgetInfo.widgetName, snapshot));
+  renderWidget(
+    renderUsageWidget(widgetInfo.widgetName, {
+      ...snapshot,
+      width: widgetInfo.width,
+      height: widgetInfo.height,
+    }),
+  );
 }

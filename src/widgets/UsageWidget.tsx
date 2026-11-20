@@ -8,6 +8,7 @@
 import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
 
 import { ByteurMark, CellularIcon, WifiIcon } from './widgetIcons';
+import { widgetScale } from './widgetScale';
 
 // Ionicons glyphs read noticeably bigger than their nominal size next to
 // body text (same ratio Home/History's real `<Ionicons size={16}/>` next to
@@ -18,6 +19,13 @@ import { ByteurMark, CellularIcon, WifiIcon } from './widgetIcons';
 // size it reads visibly smaller than the title text it replaces.
 const ROW_ICON_RATIO = 1.15;
 const TITLE_MARK_RATIO = 1.4;
+// The refresh glyph's own tap target — sized bigger than the glyph for a
+// comfortable hit area, round so the press ripple (see the FlexWidget
+// below) reads as a circle hugging just the icon, not the whole flex:1
+// spacer it used to sit in (confirmed on-device: without a bounded, round
+// box, the ripple/press highlight matches the clickable view's own bounds,
+// which stretched across the entire right half of the title row).
+const REFRESH_HIT_SIZE = 24;
 
 export type UsageWidgetProps = {
   mobileLabel: string;
@@ -29,11 +37,20 @@ export type UsageWidgetProps = {
   mobileText: string;
   wifiText: string;
   gradientColors: readonly [string, string];
+  // Live dp size from WidgetInfo — optional since widgetData.ts's snapshot
+  // (the data-only half of these props) is built before any instance's
+  // size is known; each renderer (widgetTaskHandler.tsx/refreshWidgets.tsx)
+  // fills these in per-instance right before render.
+  width?: number;
+  height?: number;
 };
 
-// This provider's `resizeMode` (app.json) is `"none"` — all three tiers are
-// fixed-size, not user-resizable (per explicit ask, after on-device testing
-// found stretching never produced a good result). No live-size scaling.
+// This provider's `resizeMode` (app.json) is `"none"` — fixed-size, not
+// user-resizable. The baseline this tier's fonts/icons were tuned against
+// (see widgetScale.ts) — not app.json's registered `minWidth`, which was
+// later dropped to 110dp just to loosen the launcher's placement floor.
+const DEFAULT_WIDTH = 160;
+const DEFAULT_HEIGHT = 110;
 
 // Row text uses a fixed size + `truncate="END"` rather than
 // `adjustsFontSizeToFit`: with two independently-measured columns (icon+
@@ -57,19 +74,21 @@ function UsageRow({
   icon,
   label,
   value,
+  scale,
 }: {
   icon: number;
   label: string;
   value: string;
+  scale: number;
 }) {
-  const iconSize = Math.round(10 * ROW_ICON_RATIO);
+  const iconSize = Math.round(10 * ROW_ICON_RATIO * scale);
   return (
     <FlexWidget
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         width: 'match_parent',
-        flexGap: 4,
+        flexGap: Math.round(4 * scale),
       }}>
       <FlexWidget
         style={{
@@ -77,7 +96,7 @@ function UsageRow({
           width: 0,
           flexDirection: 'row',
           alignItems: 'center',
-          flexGap: 4,
+          flexGap: Math.round(4 * scale),
         }}>
         <ImageWidget image={icon} imageWidth={iconSize} imageHeight={iconSize} />
         <FlexWidget style={{ flex: 1, width: 0 }}>
@@ -86,7 +105,7 @@ function UsageRow({
             maxLines={1}
             truncate="END"
             style={{
-              fontSize: 10,
+              fontSize: Math.round(10 * scale),
               color: 'rgba(255, 255, 255, 0.9)',
               fontWeight: '600',
             }}
@@ -98,7 +117,7 @@ function UsageRow({
         maxLines={1}
         truncate="END"
         style={{
-          fontSize: 12,
+          fontSize: Math.round(12 * scale),
           color: '#FFFFFF',
           fontWeight: '800',
         }}
@@ -116,7 +135,10 @@ export function UsageWidget({
   mobileText,
   wifiText,
   gradientColors,
+  width = DEFAULT_WIDTH,
+  height = DEFAULT_HEIGHT,
 }: UsageWidgetProps) {
+  const scale = widgetScale(width, height, DEFAULT_WIDTH, DEFAULT_HEIGHT, 2.2, 'both', 1.15);
   return (
     <FlexWidget
       clickAction="OPEN_APP"
@@ -126,7 +148,7 @@ export function UsageWidget({
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        paddingHorizontal: 18,
+        paddingHorizontal: Math.round(18 * scale),
         paddingVertical: 16,
         borderRadius: 20,
         backgroundGradient: {
@@ -147,33 +169,42 @@ export function UsageWidget({
           // the gap from row 2's text to the card's bottom edge, instead of
           // reading bigger just because the icon's box is taller than its
           // actual ink.
-          marginTop: -Math.round(27 * TITLE_MARK_RATIO * 0.2),
-          marginBottom: 6,
+          marginTop: -Math.round(27 * TITLE_MARK_RATIO * scale * 0.2),
+          marginBottom: Math.round(6 * scale),
         }}>
         <FlexWidget style={{ flex: 1, width: 0 }} />
         <ImageWidget
           image={ByteurMark}
-          imageWidth={Math.round(27 * TITLE_MARK_RATIO)}
-          imageHeight={Math.round(27 * TITLE_MARK_RATIO)}
+          imageWidth={Math.round(27 * TITLE_MARK_RATIO * scale)}
+          imageHeight={Math.round(27 * TITLE_MARK_RATIO * scale)}
         />
         <FlexWidget
-          clickAction="REFRESH"
-          accessibilityLabel="Refresh"
-          style={{ flex: 1, width: 0, flexDirection: 'row', justifyContent: 'flex-end' }}>
-          <TextWidget
-            text="⟳"
-            maxLines={1}
+          style={{ flex: 1, width: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
+          <FlexWidget
+            clickAction="REFRESH"
+            accessibilityLabel="Refresh"
             style={{
-              fontSize: 13,
-              color: 'rgba(255, 255, 255, 0.75)',
-              adjustsFontSizeToFit: true,
-            }}
-          />
+              width: Math.round(REFRESH_HIT_SIZE * scale),
+              height: Math.round(REFRESH_HIT_SIZE * scale),
+              borderRadius: Math.round((REFRESH_HIT_SIZE * scale) / 2),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <TextWidget
+              text="⟳"
+              maxLines={1}
+              style={{
+                fontSize: Math.round(13 * scale),
+                color: 'rgba(255, 255, 255, 0.75)',
+                adjustsFontSizeToFit: true,
+              }}
+            />
+          </FlexWidget>
         </FlexWidget>
       </FlexWidget>
-      <UsageRow icon={CellularIcon} label={mobileLabel} value={mobileText} />
-      <FlexWidget style={{ height: 6 }} />
-      <UsageRow icon={WifiIcon} label={wifiLabel} value={wifiText} />
+      <UsageRow icon={CellularIcon} label={mobileLabel} value={mobileText} scale={scale} />
+      <FlexWidget style={{ height: Math.round(6 * scale) }} />
+      <UsageRow icon={WifiIcon} label={wifiLabel} value={wifiText} scale={scale} />
     </FlexWidget>
   );
 }
