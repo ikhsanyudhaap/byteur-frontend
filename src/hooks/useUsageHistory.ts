@@ -36,6 +36,15 @@ export function useUsageHistory() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTotals, setSelectedTotals] = useState<NetworkUsageTotals>(ZERO_TOTALS);
   const [hasAccess, setHasAccess] = useState(false);
+  // True until the first focus's load (permission check + backfill) has
+  // actually resolved. Without this, `availableDates.length === 0` is
+  // indistinguishable from "backfill hasn't finished yet" — on a fresh
+  // permission grant the sequential backfill loop below can take a real
+  // moment, during which the screen would otherwise flash "No completed
+  // days yet" before the real view replaces it. Left `false` for the rest
+  // of the screen's life after that first resolve — later refocuses only
+  // refresh already-known data, so there's nothing to gate.
+  const [isLoading, setIsLoading] = useState(true);
   // The focus-effect below is memoized on [db, loadDay] only, so its
   // closure never gets recreated when selectedDate changes — reading the
   // state variable directly there would always see whatever it was at
@@ -62,7 +71,10 @@ export function useUsageHistory() {
         const granted = NetworkUsageReader.hasUsageAccess();
         if (cancelled) return;
         setHasAccess(granted);
-        if (!granted) return;
+        if (!granted) {
+          setIsLoading(false);
+          return;
+        }
 
         const lastRecorded = await getLastRecordedDate(db);
         const today = new Date();
@@ -112,6 +124,7 @@ export function useUsageHistory() {
           setSelectedDate(nextSelected);
           await loadDay(nextSelected);
         }
+        setIsLoading(false);
       })();
 
       return () => {
@@ -135,5 +148,5 @@ export function useUsageHistory() {
     [loadDay],
   );
 
-  return { hasAccess, availableDates, selectedDate, selectedTotals, selectDate };
+  return { hasAccess, isLoading, availableDates, selectedDate, selectedTotals, selectDate };
 }

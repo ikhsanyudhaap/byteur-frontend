@@ -3,7 +3,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
@@ -475,7 +475,7 @@ export default function HistoryScreen() {
   const { t, locale } = useI18n();
   const { colors, gradientColors } = useAppTheme();
   const { openUsageAccessSettings } = useNetworkUsage();
-  const { hasAccess, availableDates, selectedDate, selectedTotals, selectDate } =
+  const { hasAccess, isLoading, availableDates, selectedDate, selectedTotals, selectDate } =
     useUsageHistory();
   // Same darkened pair Home uses for its usage-row accent stripes — kept
   // consistent across both screens rather than introducing a second
@@ -571,6 +571,10 @@ export default function HistoryScreen() {
                 </ThemedText>
               </PressScale>
             </ThemedView>
+          ) : isLoading ? (
+            <View style={styles.centerFill}>
+              <ActivityIndicator color={accentColor} />
+            </View>
           ) : availableDates.length === 0 ? (
             <ThemedView
               type="backgroundElement"
@@ -831,6 +835,11 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
     ...CardShadow,
+  },
+  centerFill: {
+    paddingVertical: Spacing.six,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   permissionBody: {
     opacity: 0.85,
