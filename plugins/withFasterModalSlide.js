@@ -4,16 +4,26 @@
 // react-native-screens plays every `animation: "slide_from_right"` transition using the system's
 // "medium animation time" (400 ms, stock Android, scaled by the user's animator-duration
 // setting), and the JS `animationDuration` option is iOS-only. But an app's own resources
-// override a library's resources of the same name, so we ship replacements for the three files
+// override a library's resources of the same name, so we ship replacements for the two files
 // that make up this transition:
-//   rns_slide_in_from_right  - the new screen sliding in from the right (open)
-//   rns_slide_out_to_right   - the screen sliding back out to the right (close)
-//   rns_no_animation_medium  - the screen underneath, held in place for the same length so both
-//                               end together (verified in react-native-screens'
-//                               FragmentTransactionKt)
-// Trimmed from CalcEI's withFasterModalSlide.js, which also overrides slide_from_bottom and fade
-// — ByteUR has no bottom-sheet modal or fade transition anywhere in the app, only
-// per-app.tsx's slide_from_right push, so those four files would be dead weight here.
+//   rns_slide_in_from_right  - the new screen (per-app.tsx) sliding in from the right (open)
+//   rns_slide_out_to_right   - that same screen sliding back out to the right (close)
+// Only these two: per-app.tsx's `Stack.Screen` uses `presentation: 'transparentModal'` (see
+// _layout.tsx's RootStack), so the screen underneath is never added/removed by the same
+// FragmentTransaction and never runs an exit/enter animation of its own at all — confirmed by
+// reading react-native-screens' ScreenStack.kt `onUpdate()`, not assumed. A plain 'card' push
+// was tried first and was wrong: react-native-screens' FragmentTransactionKt maps
+// SLIDE_FROM_RIGHT's open to (rns_slide_in_from_right, rns_slide_out_to_left) — the *outgoing*
+// screen's real file is rns_slide_out_to_left, which this plugin never overrode, so it kept
+// playing at the stock 400ms while the incoming screen ran at this plugin's 250ms, a genuine
+// duration mismatch (confirmed on-device as a visible lag/desync, not just a missed speed-up).
+// rns_no_animation_medium — CalcEI's own withFasterModalSlide.js overrides it too, correctly,
+// for slide_from_bottom specifically (confirmed in FragmentTransactionKt: only
+// SLIDE_FROM_BOTTOM/FADE_FROM_BOTTOM ever reference it) — was mistakenly carried over into an
+// earlier version of this file under the belief it also backed slide_from_right's "hold the
+// screen underneath" effect. It doesn't, and ByteUR has no slide_from_bottom/fade transition
+// anywhere in the app to begin with, so it's dropped here as genuinely dead weight, not trimmed
+// scope.
 // Takes effect in native builds (the EAS APK); Expo Go's native code is fixed, so it keeps the
 // stock speed.
 const { withDangerousMod } = require("expo/config-plugins");
@@ -32,10 +42,6 @@ const FILES = {
     HEADER +
     `<translate xmlns:android="http://schemas.android.com/apk/res/android"\n` +
     `    android:fromXDelta="0%"\n    android:toXDelta="100%"\n    android:duration="${DURATION_MS}" />\n`,
-  "rns_no_animation_medium.xml":
-    HEADER +
-    `<alpha xmlns:android="http://schemas.android.com/apk/res/android"\n` +
-    `    android:fromAlpha="1.0"\n    android:toAlpha="1.0"\n    android:duration="${DURATION_MS}" />\n`,
 };
 
 module.exports = function withFasterModalSlide(config) {
