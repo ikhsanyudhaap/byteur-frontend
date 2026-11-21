@@ -136,6 +136,11 @@ function flagBadgeText(flag: FlagKind, t: ReturnType<typeof useI18n>['t']): stri
 function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: string; flaggedBg: string }) {
   const { t } = useI18n();
   const badgeText = flagBadgeText(app.flag, t);
+  // Name alone left a screen-reader user with no way to hear the flag state
+  // or usage total that sighted users see on the same row — same comma-
+  // joined "name, key value(s)" shape CalcEI's own data-row labels use
+  // (networth.tsx/goals.tsx/debts.tsx), not a new convention.
+  const accessibilityLabel = `${app.appLabel}${badgeText ? `, ${badgeText}` : ''}, ${formatBytes(app.totalBytes)}`;
   return (
     <PressDim
       onPress={() => {
@@ -143,7 +148,7 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
         NetworkUsageReader.openAppInfo(app.packageName);
       }}
       accessibilityRole="button"
-      accessibilityLabel={app.appLabel}
+      accessibilityLabel={accessibilityLabel}
       style={styles.row}>
       <View style={styles.rowHeader}>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.rowLabel}>
