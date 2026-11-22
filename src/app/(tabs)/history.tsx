@@ -552,7 +552,7 @@ export default function HistoryScreen() {
   // m7: independent of the Day/Month/Custom filter above — always a fixed
   // trailing window ending today, not whatever period is currently selected.
   const [trendWindow, setTrendWindow] = useState<7 | 30>(7);
-  const { points: trendPoints } = useDeviceUsageTrend(trendWindow);
+  const { points: trendPoints } = useDeviceUsageTrend(trendWindow, availableDates.length);
   const trendTotalBytes = trendPoints.reduce((sum, p) => sum + p.bytes, 0);
   // Oldest month with any recorded data — bounds the month-picker popup's
   // year navigation the same way the day picker's minimumDate bounds the
