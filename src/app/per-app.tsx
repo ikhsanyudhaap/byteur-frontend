@@ -14,8 +14,35 @@ import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerApp
 import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
 import NetworkUsageReader from '@/modules/network-usage-reader';
+import type { SensitivePermission } from '@/modules/network-usage-reader';
 import { mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
+
+const PERMISSION_ICONS: Record<SensitivePermission, keyof typeof Ionicons.glyphMap> = {
+  location: 'location-outline',
+  camera: 'camera-outline',
+  microphone: 'mic-outline',
+  contacts: 'people-outline',
+  sms: 'chatbubble-outline',
+  call_log: 'call-outline',
+};
+
+function permissionLabel(permission: SensitivePermission, t: ReturnType<typeof useI18n>['t']): string {
+  switch (permission) {
+    case 'location':
+      return t('perApp.permissionLocation');
+    case 'camera':
+      return t('perApp.permissionCamera');
+    case 'microphone':
+      return t('perApp.permissionMicrophone');
+    case 'contacts':
+      return t('perApp.permissionContacts');
+    case 'sms':
+      return t('perApp.permissionSms');
+    case 'call_log':
+      return t('perApp.permissionCallLog');
+  }
+}
 
 type SortMode = 'usage-desc' | 'usage-asc' | 'alpha-asc' | 'alpha-desc';
 
@@ -133,14 +160,34 @@ function flagBadgeText(flag: FlagKind, t: ReturnType<typeof useI18n>['t']): stri
   }
 }
 
-function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: string; flaggedBg: string }) {
+function AppRow({
+  app,
+  accentColor,
+  flaggedBg,
+  colors,
+}: {
+  app: PerAppRow;
+  accentColor: string;
+  flaggedBg: string;
+  colors: ReturnType<typeof useAppTheme>['colors'];
+}) {
   const { t } = useI18n();
   const badgeText = flagBadgeText(app.flag, t);
-  // Name alone left a screen-reader user with no way to hear the flag state
-  // or usage total that sighted users see on the same row — same comma-
-  // joined "name, key value(s)" shape CalcEI's own data-row labels use
-  // (networth.tsx/goals.tsx/debts.tsx), not a new convention.
-  const accessibilityLabel = `${app.appLabel}${badgeText ? `, ${badgeText}` : ''}, ${formatBytes(app.totalBytes)}`;
+  // Name alone left a screen-reader user with no way to hear the New tag,
+  // flag state, permissions, or usage total that sighted users see on the
+  // same row — same comma-joined "name, key value(s)" shape CalcEI's own
+  // data-row labels use (networth.tsx/goals.tsx/debts.tsx), not a new
+  // convention. The icon row below is left unlabeled (decorative) since
+  // its content is already spoken here.
+  const accessibilityLabel = [
+    app.appLabel,
+    app.isNew ? t('perApp.newTag') : null,
+    badgeText,
+    app.permissions.length > 0 ? app.permissions.map((p) => permissionLabel(p, t)).join(', ') : null,
+    formatBytes(app.totalBytes),
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <PressDim
       onPress={() => {
@@ -154,6 +201,13 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
         <ThemedText type="smallBold" numberOfLines={1} style={styles.rowLabel}>
           {app.appLabel}
         </ThemedText>
+        {app.isNew && (
+          <View style={[styles.badge, { backgroundColor: colors.backgroundElement, borderWidth: 1, borderColor: colors.border }]}>
+            <ThemedText type="small" style={[styles.badgeText, { color: colors.textSecondary }]}>
+              {t('perApp.newTag')}
+            </ThemedText>
+          </View>
+        )}
         {badgeText && (
           <View style={[styles.badge, { backgroundColor: flaggedBg }]}>
             <ThemedText type="small" style={[styles.badgeText, { color: accentColor }]}>
@@ -162,6 +216,18 @@ function AppRow({ app, accentColor, flaggedBg }: { app: PerAppRow; accentColor: 
           </View>
         )}
       </View>
+      {app.permissions.length > 0 && (
+        <View style={styles.permissionRow} importantForAccessibility="no-hide-descendants">
+          {app.permissions.map((permission) => (
+            <Ionicons
+              key={permission}
+              name={PERMISSION_ICONS[permission]}
+              size={14}
+              color={colors.textSecondary}
+            />
+          ))}
+        </View>
+      )}
       <View style={styles.statsRow}>
         <ThemedText type="small" style={styles.statText}>
           {t('home.mobileData')}: {formatBytes(app.mobileTotalBytes)}
@@ -258,6 +324,7 @@ export default function PerAppScreen() {
                   placeholder={t('perApp.searchPlaceholder')}
                   placeholderTextColor={colors.textSecondary}
                   autoCorrect={false}
+                  accessibilityLabel={t('perApp.searchPlaceholder')}
                   style={[styles.searchInput, { color: colors.text }]}
                 />
               </View>
@@ -275,7 +342,7 @@ export default function PerAppScreen() {
               keyExtractor={(app) => app.packageName}
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => (
-                <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} />
+                <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} colors={colors} />
               )}
               ItemSeparatorComponent={() => <View style={styles.separator} />}
               ListEmptyComponent={
@@ -417,6 +484,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  permissionRow: {
+    flexDirection: 'row',
+    gap: Spacing.one,
   },
   rowLabel: {
     flex: 1,

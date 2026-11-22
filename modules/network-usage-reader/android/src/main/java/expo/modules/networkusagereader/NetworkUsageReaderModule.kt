@@ -5,6 +5,8 @@ import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Process
@@ -82,6 +84,13 @@ class NetworkUsageReaderModule : Module() {
         // activity can handle the intent on this device — nothing to do.
       }
     }
+
+    // m6: cross-reference a flagged app's own declared permissions — a
+    // plain manifest read via GET_PERMISSIONS, already-parsed data, no I/O
+    // worth backgrounding (synchronous Function, not AsyncFunction).
+    Function("getSensitivePermissions") { packageName: String ->
+      querySensitivePermissions(packageName)
+    }
   }
 
   private fun queryTotalsForRange(start: Long, end: Long): Map<String, Double> {
@@ -122,6 +131,61 @@ class NetworkUsageReaderModule : Module() {
     } catch (e: Exception) {
       null
     }
+  }
+
+  // Maps a handful of sensitive Android permission constants to the short
+  // category keys the JS side renders icons for — not every permission an
+  // app might request, just the ones worth surfacing next to a background-
+  // usage flag. Order matters for the returned list's own order (stable,
+  // not insertion-order-of-the-manifest).
+  private val SENSITIVE_PERMISSIONS = linkedMapOf(
+    "location" to setOf(
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+    ),
+    "camera" to setOf("android.permission.CAMERA"),
+    "microphone" to setOf("android.permission.RECORD_AUDIO"),
+    "contacts" to setOf(
+      "android.permission.READ_CONTACTS",
+      "android.permission.WRITE_CONTACTS",
+    ),
+    "sms" to setOf(
+      "android.permission.READ_SMS",
+      "android.permission.SEND_SMS",
+      "android.permission.RECEIVE_SMS",
+    ),
+    "call_log" to setOf(
+      "android.permission.READ_CALL_LOG",
+      "android.permission.WRITE_CALL_LOG",
+      "android.permission.PROCESS_OUTGOING_CALLS",
+    ),
+  )
+
+  // Only permissions the user actually GRANTED, not merely declared in the
+  // manifest — `requestedPermissions` alone would also list a dangerous
+  // permission the user denied at runtime, which would overstate what the
+  // app can actually do and undermine the whole point of showing this.
+  private fun querySensitivePermissions(packageName: String): List<String> {
+    val context = appContext.reactContext ?: return emptyList()
+    val packageInfo: PackageInfo = try {
+      context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+    } catch (e: Exception) {
+      return emptyList()
+    }
+
+    val granted = HashSet<String>()
+    val requested = packageInfo.requestedPermissions
+    val flags = packageInfo.requestedPermissionsFlags
+    if (requested != null && flags != null) {
+      for (i in requested.indices) {
+        if (flags[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0) {
+          granted.add(requested[i])
+        }
+      }
+    }
+
+    return SENSITIVE_PERMISSIONS.filter { (_, permissions) -> permissions.any { it in granted } }.keys.toList()
   }
 
   private fun emptyTotals() = mapOf(

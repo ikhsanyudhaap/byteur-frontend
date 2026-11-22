@@ -8,3 +8,10 @@ export const COLOR_SCHEME_KEY = 'byteur.colorSchemePreference';
 export const GRADIENT_VARIANT_KEY = 'byteur.gradientVariant';
 export const DEFAULT_GRADIENT_VARIANT: GradientVariantKey = 'electric';
 export const LOCALE_KEY = 'byteur.locale';
+
+// m8: both simple single-values shared app-wide, same AsyncStorage
+// convention as the keys above rather than a SQLite row for just two values.
+export const CYCLE_START_DAY_KEY = 'byteur.cycleStartDay';
+export const DEFAULT_CYCLE_START_DAY = 1;
+export const BACKGROUND_CHECK_INTERVAL_KEY = 'byteur.backgroundCheckIntervalMinutes';
+export const DEFAULT_BACKGROUND_CHECK_INTERVAL = 30;

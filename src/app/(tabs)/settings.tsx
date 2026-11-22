@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/logo-mark';
@@ -19,8 +19,13 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useDataLimitsSettings } from '@/hooks/useDataLimitsSettings';
+import { CYCLE_START_DAY_MAX, CYCLE_START_DAY_MIN } from '@/lib/billingCycle';
 import { useI18n } from '@/i18n/I18nContext';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
+
+// Decimal, matching formatBytes' own 1000-based convention.
+const GB_BYTES = 1_000_000_000;
 
 function Chip({
   label,
@@ -154,6 +159,89 @@ function GradientSwatch({
   );
 }
 
+// A blank/zero input means "no limit," not an error — avoids needing a
+// separate on/off switch component just for this one feature. Saves on
+// blur/submit, not on every keystroke, so typing "5" then "0" for "50"
+// doesn't briefly save a 5GB limit mid-type.
+function LimitInputRow({
+  label,
+  valueBytes,
+  onSave,
+}: {
+  label: string;
+  valueBytes: number | null;
+  onSave: (bytes: number | null) => void;
+}) {
+  const { t } = useI18n();
+  const { colors } = useAppTheme();
+  const [text, setText] = useState(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
+
+  const commit = () => {
+    const parsed = Number(text.trim());
+    if (!text.trim() || !Number.isFinite(parsed) || parsed <= 0) {
+      setText('');
+      onSave(null);
+      return;
+    }
+    onSave(Math.round(parsed * GB_BYTES));
+  };
+
+  return (
+    <View style={styles.limitRow}>
+      <ThemedText type="default" style={styles.limitLabel}>
+        {label}
+      </ThemedText>
+      <View style={[styles.limitInputBox, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onEndEditing={commit}
+          placeholder={t('limits.limitPlaceholder')}
+          placeholderTextColor={colors.textSecondary}
+          keyboardType="decimal-pad"
+          accessibilityLabel={label}
+          style={[styles.limitInput, { color: colors.text }]}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          GB
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+function CycleDayStepper({ value, onChange }: { value: number; onChange: (day: number) => void }) {
+  const { t } = useI18n();
+  const { colors } = useAppTheme();
+  const step = (delta: number) => {
+    const next = Math.min(Math.max(value + delta, CYCLE_START_DAY_MIN), CYCLE_START_DAY_MAX);
+    if (next === value) return;
+    Haptics.selectionAsync();
+    onChange(next);
+  };
+  return (
+    <View style={styles.stepperRow}>
+      <PressDim
+        onPress={() => step(-1)}
+        accessibilityRole="button"
+        accessibilityLabel={t('limits.decreaseDay')}
+        style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
+        <Ionicons name="remove" size={16} color={colors.text} />
+      </PressDim>
+      <ThemedText type="smallBold" style={styles.stepperValue}>
+        {value}
+      </ThemedText>
+      <PressDim
+        onPress={() => step(1)}
+        accessibilityRole="button"
+        accessibilityLabel={t('limits.increaseDay')}
+        style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
+        <Ionicons name="add" size={16} color={colors.text} />
+      </PressDim>
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const {
     colorSchemePreference,
@@ -165,6 +253,16 @@ export default function SettingsScreen() {
   } = useAppTheme();
   const { locale, setLocale, t } = useI18n();
   const accentColor = darkenForContrast(gradientColors[0]);
+  const {
+    mobileLimitBytes,
+    wifiLimitBytes,
+    cycleStartDay,
+    backgroundIntervalMinutes,
+    saveMobileLimit,
+    saveWifiLimit,
+    setCycleStartDay,
+    setBackgroundIntervalMinutes,
+  } = useDataLimitsSettings();
 
   return (
     <ThemedView style={styles.container}>
@@ -240,6 +338,56 @@ export default function SettingsScreen() {
                 selected={locale === 'id'}
                 onPress={() => setLocale('id')}
               />
+            </View>
+          </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('limits.title')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <SectionTitle icon="speedometer-outline" accentColor={accentColor}>
+              {t('limits.title')}
+            </SectionTitle>
+            <LimitInputRow
+              key={`mobile-${mobileLimitBytes}`}
+              label={t('limits.mobileLimit')}
+              valueBytes={mobileLimitBytes}
+              onSave={saveMobileLimit}
+            />
+            <LimitInputRow
+              key={`wifi-${wifiLimitBytes}`}
+              label={t('limits.wifiLimit')}
+              valueBytes={wifiLimitBytes}
+              onSave={saveWifiLimit}
+            />
+            <View style={styles.limitSubsection}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('limits.cycleStartDay')}
+              </ThemedText>
+              <CycleDayStepper value={cycleStartDay} onChange={setCycleStartDay} />
+            </View>
+            <View style={styles.limitSubsection}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('limits.backgroundCheckInterval')}
+              </ThemedText>
+              <View style={styles.chipRow} accessibilityRole="radiogroup">
+                <Chip
+                  label={t('limits.interval15')}
+                  selected={backgroundIntervalMinutes === 15}
+                  onPress={() => setBackgroundIntervalMinutes(15)}
+                />
+                <Chip
+                  label={t('limits.interval30')}
+                  selected={backgroundIntervalMinutes === 30}
+                  onPress={() => setBackgroundIntervalMinutes(30)}
+                />
+                <Chip
+                  label={t('limits.interval60')}
+                  selected={backgroundIntervalMinutes === 60}
+                  onPress={() => setBackgroundIntervalMinutes(60)}
+                />
+              </View>
             </View>
           </SectionCard>
 
@@ -384,5 +532,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+  },
+  limitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  limitLabel: {
+    flex: 1,
+  },
+  limitInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    height: 36,
+    paddingHorizontal: Spacing.two,
+    borderRadius: Spacing.two,
+    borderWidth: 1,
+    width: 110,
+  },
+  limitInput: {
+    flex: 1,
+    padding: 0,
+    fontSize: 14,
+    textAlign: 'right',
+  },
+  limitSubsection: {
+    gap: Spacing.two,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  stepperButton: {
+    width: 32,
+    height: 32,
+    borderRadius: Spacing.two,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperValue: {
+    minWidth: 24,
+    textAlign: 'center',
   },
 });

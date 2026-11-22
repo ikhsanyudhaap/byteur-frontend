@@ -13,3 +13,7 @@ export type PerAppUsage = {
   wifiForegroundBytes: number;
   wifiBackgroundBytes: number;
 };
+
+// Keys match NetworkUsageReaderModule.kt's SENSITIVE_PERMISSIONS map —
+// only permissions the user actually granted, not merely declared.
+export type SensitivePermission = 'location' | 'camera' | 'microphone' | 'contacts' | 'sms' | 'call_log';

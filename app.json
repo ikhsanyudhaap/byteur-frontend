@@ -116,7 +116,8 @@
           }
         }
       ],
-      "./plugins/withQuickActionIconKeep"
+      "./plugins/withQuickActionIconKeep",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

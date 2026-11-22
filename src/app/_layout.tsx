@@ -24,7 +24,15 @@ import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
+import { registerNotificationHandler } from '@/lib/notifications';
 import { darkenForContrast } from '@/utils/color';
+// m8: side-effect-only import — TaskManager.defineTask must run in the
+// global scope (per expo-background-task's own docs), not inside a
+// component, so this just needs to be imported once, here, for its module
+// body to execute. Nothing from it is referenced directly in this file.
+import '@/tasks/dataLimitTask';
+
+registerNotificationHandler();
 
 SplashScreen.preventAutoHideAsync();
 // expo-splash-screen's own native Android exit handler (SplashScreenManager.kt)

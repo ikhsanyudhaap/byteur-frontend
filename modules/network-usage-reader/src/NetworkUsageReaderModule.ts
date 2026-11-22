@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { NetworkUsageTotals, PerAppUsage } from './NetworkUsageReader.types';
+import type { NetworkUsageTotals, PerAppUsage, SensitivePermission } from './NetworkUsageReader.types';
 
 declare class NetworkUsageReaderModule extends NativeModule<{}> {
   hasUsageAccess(): boolean;
@@ -8,6 +8,7 @@ declare class NetworkUsageReaderModule extends NativeModule<{}> {
   getTotalsForRange(startMillis: number, endMillis: number): Promise<NetworkUsageTotals>;
   getPerAppUsageForRange(startMillis: number, endMillis: number): Promise<PerAppUsage[]>;
   openAppInfo(packageName: string): void;
+  getSensitivePermissions(packageName: string): SensitivePermission[];
 }
 
 type NetworkUsageReaderAPI = Pick<
@@ -17,6 +18,7 @@ type NetworkUsageReaderAPI = Pick<
   | 'getTotalsForRange'
   | 'getPerAppUsageForRange'
   | 'openAppInfo'
+  | 'getSensitivePermissions'
 >;
 
 // A dev-client/Expo Go binary built before this module was added doesn't
@@ -42,6 +44,9 @@ try {
       return [];
     },
     openAppInfo() {},
+    getSensitivePermissions() {
+      return [];
+    },
   };
 }
 

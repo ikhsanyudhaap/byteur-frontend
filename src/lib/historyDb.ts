@@ -16,6 +16,22 @@ export async function migrateHistoryDb(db: SQLiteDatabase) {
       wifi_rx_bytes REAL NOT NULL,
       wifi_tx_bytes REAL NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS seen_apps (
+      package_name TEXT PRIMARY KEY NOT NULL,
+      first_seen_date TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS daily_app_usage (
+      date TEXT NOT NULL,
+      package_name TEXT NOT NULL,
+      mobile_bytes REAL NOT NULL,
+      wifi_bytes REAL NOT NULL,
+      PRIMARY KEY (date, package_name)
+    );
+    CREATE TABLE IF NOT EXISTS data_limits (
+      scope TEXT PRIMARY KEY NOT NULL,
+      limit_bytes REAL NOT NULL,
+      last_warned_cycle_start TEXT
+    );
   `);
 }
 
@@ -145,6 +161,45 @@ export async function getRangeTotals(db: SQLiteDatabase, from: string, to: strin
   };
 }
 
+// m6: records which packages ByteUR has ever seen usage from, and reports
+// which ones in `packageNames` are genuinely new since the last call — used
+// to show a "New" tag on App Usage without re-flagging the same app every
+// time it's checked.
+//
+// First-run edge case: if the table is empty before this call, every
+// package in `packageNames` is trivially "new" (ByteUR just started
+// watching, not that the app itself is new) — bulk-seed the table with all
+// of them but report zero as new. Only a call where the table already had
+// *some* rows can produce a real "new" result.
+export async function recordSeenApps(
+  db: SQLiteDatabase,
+  packageNames: string[],
+  date: string,
+): Promise<Set<string>> {
+  if (packageNames.length === 0) return new Set();
+
+  const countRow = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM seen_apps');
+  const isFirstRun = (countRow?.count ?? 0) === 0;
+
+  const placeholders = packageNames.map(() => '?').join(', ');
+  const existingRows = await db.getAllAsync<{ package_name: string }>(
+    `SELECT package_name FROM seen_apps WHERE package_name IN (${placeholders})`,
+    ...packageNames,
+  );
+  const existing = new Set(existingRows.map((r) => r.package_name));
+  const newPackages = packageNames.filter((pkg) => !existing.has(pkg));
+
+  for (const pkg of newPackages) {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO seen_apps (package_name, first_seen_date) VALUES (?, ?)',
+      pkg,
+      date,
+    );
+  }
+
+  return isFirstRun ? new Set() : new Set(newPackages);
+}
+
 export async function upsertDayTotals(
   db: SQLiteDatabase,
   date: string,
@@ -164,4 +219,88 @@ export async function upsertDayTotals(
     totals.wifiRxBytes,
     totals.wifiTxBytes,
   );
+}
+
+// m7: one point in a trend chart — combined mobile+wifi bytes for one day.
+// A day with no row (not installed yet, or genuinely zero usage) still gets
+// an entry here with `bytes: 0`, so the chart renders a real zero-height bar
+// instead of a gap that reads as missing data.
+export type TrendPoint = { date: string; bytes: number };
+
+// Same constant useUsageHistory.ts/usePerAppUsage.ts each already keep a
+// local copy of — not exported/shared, consistent with that existing split.
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function lastNDates(n: number, today: Date): string[] {
+  const dates: string[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    dates.push(formatDate(new Date(today.getTime() - i * DAY_MS)));
+  }
+  return dates;
+}
+
+// Device-total trend, reusing m2's existing `daily_usage` table — no new
+// write path, that table is already kept current by `useUsageHistory`'s own
+// backfill/today-upsert.
+export async function getDeviceUsageTrend(db: SQLiteDatabase, days: number): Promise<TrendPoint[]> {
+  const dates = lastNDates(days, new Date());
+  const rows = await db.getAllAsync<{
+    date: string;
+    mobile_rx_bytes: number;
+    mobile_tx_bytes: number;
+    wifi_rx_bytes: number;
+    wifi_tx_bytes: number;
+  }>('SELECT * FROM daily_usage WHERE date >= ? AND date <= ?', dates[0], dates[dates.length - 1]);
+  const byDate = new Map(
+    rows.map((r) => [
+      r.date,
+      r.mobile_rx_bytes + r.mobile_tx_bytes + r.wifi_rx_bytes + r.wifi_tx_bytes,
+    ]),
+  );
+  return dates.map((date) => ({ date, bytes: byDate.get(date) ?? 0 }));
+}
+
+// m7: per-app daily totals, written only when App Usage is opened for a
+// single day (today, or a specific historical date) — piggybacks on that
+// fetch rather than a new background job, so this table only ever grows
+// for apps/days the user actually looked at. `ON CONFLICT` lets today's row
+// be upserted repeatedly through the day as usage accrues, same pattern
+// `upsertDayTotals` above already uses for the device-total table.
+export async function upsertDailyAppUsage(
+  db: SQLiteDatabase,
+  date: string,
+  apps: { packageName: string; mobileBytes: number; wifiBytes: number }[],
+): Promise<void> {
+  for (const app of apps) {
+    await db.runAsync(
+      `INSERT INTO daily_app_usage (date, package_name, mobile_bytes, wifi_bytes)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(date, package_name) DO UPDATE SET
+         mobile_bytes = excluded.mobile_bytes,
+         wifi_bytes = excluded.wifi_bytes`,
+      date,
+      app.packageName,
+      app.mobileBytes,
+      app.wifiBytes,
+    );
+  }
+}
+
+// Per-app trend — only has data for days App Usage was actually opened with
+// that app visible (see `upsertDailyAppUsage`'s own comment); a gap just
+// means the app wasn't checked that day, not that it used zero data.
+export async function getAppUsageTrend(
+  db: SQLiteDatabase,
+  packageName: string,
+  days: number,
+): Promise<TrendPoint[]> {
+  const dates = lastNDates(days, new Date());
+  const rows = await db.getAllAsync<{ date: string; mobile_bytes: number; wifi_bytes: number }>(
+    'SELECT date, mobile_bytes, wifi_bytes FROM daily_app_usage WHERE package_name = ? AND date >= ? AND date <= ?',
+    packageName,
+    dates[0],
+    dates[dates.length - 1],
+  );
+  const byDate = new Map(rows.map((r) => [r.date, r.mobile_bytes + r.wifi_bytes]));
+  return dates.map((date) => ({ date, bytes: byDate.get(date) ?? 0 }));
 }

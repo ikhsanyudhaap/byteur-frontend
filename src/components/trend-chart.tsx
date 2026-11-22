@@ -1,0 +1,90 @@
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { useAppTheme } from '@/context/ThemeContext';
+import type { TrendPoint } from '@/lib/historyDb';
+
+const CHART_HEIGHT = 80;
+// A true 0px bar for a genuinely zero-usage day is indistinguishable from
+// "no bar rendered at all" — a small floor height makes "zero, confirmed"
+// visually distinct from a missing/gap day, same reasoning m7's own spec
+// calls out for empty days.
+const MIN_BAR_HEIGHT = 2;
+
+// Hand-rolled, not a charting library — this is a handful of bars, not a
+// feature-rich chart, and avoids adding a new dependency for it (ByteUR
+// already has `react-native-svg` for LogoMark, but plain Views are enough
+// here and cheaper to reason about).
+//
+// `accessibilityLabel` is caller-supplied, not composed in here, so this
+// component doesn't need to own any bilingual string — same color/gradient-
+// agnostic split every other shared ByteUR component already follows.
+export function TrendChart({ data, accessibilityLabel }: { data: TrendPoint[]; accessibilityLabel: string }) {
+  const { colors, gradientColors } = useAppTheme();
+  const maxBytes = Math.max(...data.map((d) => d.bytes), 1);
+  // Every bar labeled for a 7-day window reads fine; a 30-day window would
+  // cram 30 overlapping labels, so only every 5th plus the last day gets one.
+  const labelEvery = data.length <= 7 ? 1 : 5;
+
+  return (
+    <View accessible accessibilityLabel={accessibilityLabel}>
+      <View style={styles.bars} importantForAccessibility="no-hide-descendants">
+        {data.map((point, index) => {
+          const heightRatio = point.bytes / maxBytes;
+          const barHeight = Math.max(MIN_BAR_HEIGHT, Math.round(heightRatio * CHART_HEIGHT));
+          return (
+            <View key={point.date} style={styles.barColumn}>
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.bar,
+                    {
+                      height: barHeight,
+                      backgroundColor: point.bytes > 0 ? gradientColors[0] : colors.border,
+                    },
+                  ]}
+                />
+              </View>
+              {(index % labelEvery === 0 || index === data.length - 1) && (
+                <ThemedText type="small" style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {dayOfMonth(point.date)}
+                </ThemedText>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function dayOfMonth(dateStr: string): string {
+  return String(Number(dateStr.split('-')[2]));
+}
+
+const styles = StyleSheet.create({
+  bars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: CHART_HEIGHT + 20,
+    gap: 2,
+  },
+  barColumn: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  barTrack: {
+    height: CHART_HEIGHT,
+    width: '100%',
+    justifyContent: 'flex-end',
+  },
+  bar: {
+    width: '100%',
+    borderRadius: 2,
+  },
+  barLabel: {
+    marginTop: Spacing.one,
+    fontSize: 10,
+  },
+});

@@ -1,6 +1,6 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-import type { NetworkUsageTotals, PerAppUsage } from './NetworkUsageReader.types';
+import type { NetworkUsageTotals, PerAppUsage, SensitivePermission } from './NetworkUsageReader.types';
 
 // Web has no equivalent of Android's Usage Access / NetworkStatsManager —
 // this app doesn't ship a web target, but a no-op fallback keeps the
@@ -20,6 +20,9 @@ class NetworkUsageReaderModule extends NativeModule<{}> {
     return [];
   }
   openAppInfo(): void {}
+  getSensitivePermissions(): SensitivePermission[] {
+    return [];
+  }
 }
 
 export default registerWebModule(NetworkUsageReaderModule, 'NetworkUsageReaderModule');

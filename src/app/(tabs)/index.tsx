@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -24,6 +25,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useExitConfirmation } from '@/hooks/useExitConfirmation';
 import { useNetworkUsage } from '@/hooks/useNetworkUsage';
 import { useI18n } from '@/i18n/I18nContext';
+import { checkAllDataLimits } from '@/lib/dataLimits';
 import { darkenForContrast } from '@/utils/color';
 
 // A radar-ping ring: expands outward and fades, repeating — the "idea from
@@ -52,6 +54,17 @@ export default function HomeScreen() {
   const { t } = useI18n();
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
   useExitConfirmation();
+  const db = useSQLiteContext();
+  // m8: the foreground half of limit checking — instant, free (a couple of
+  // already-cheap native calls), once per Home visit rather than on every
+  // 5-second poll tick, since a billing-cycle-to-date total doesn't need
+  // sub-5-second freshness. The background task (src/tasks/dataLimitTask.ts)
+  // covers the same check for whenever the app isn't open at all.
+  useFocusEffect(
+    useCallback(() => {
+      checkAllDataLimits(db);
+    }, [db]),
+  );
   // Darkened for contrast — the true gradientColors stay vivid for the
   // Settings swatches; white text only ever sits on this darkened pair.
   const heroColors = gradientColors.map((c) => darkenForContrast(c)) as [string, string];
