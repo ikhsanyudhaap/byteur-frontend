@@ -32,18 +32,28 @@ export async function getDataLimits(db: SQLiteDatabase): Promise<DataLimit[]> {
   }));
 }
 
-// Resets `last_warned_cycle_start` on every save, not just on first create —
-// per m8's own edge case, a changed limit should be re-evaluated fresh
-// against the new value, not silently inherit the old value's "already
-// warned" state. `checkAllDataLimits` should be called again right after
-// this, not left to wait for the next scheduled check.
+// Resets `last_warned_cycle_start` only when `limitBytes` actually changes
+// from what was already stored, not on every save — re-saving the exact
+// same value (e.g. the input re-committing on an unrelated blur) shouldn't
+// re-arm a notification that already fired this cycle. Confirmed real:
+// repeatedly re-entering the same limit while testing fired a duplicate
+// "limit reached" notification each time, since the old unconditional
+// reset couldn't tell "changed" from "saved again unchanged." A genuinely
+// *changed* limit still resets immediately — per m8's own edge case, it
+// should be re-evaluated fresh against the new value, not silently inherit
+// the old value's "already warned" state — `checkAllDataLimits` should be
+// called again right after this either way, not left to wait for the next
+// scheduled check.
 export async function setDataLimit(db: SQLiteDatabase, scope: string, limitBytes: number): Promise<void> {
   await db.runAsync(
     `INSERT INTO data_limits (scope, limit_bytes, last_warned_cycle_start)
      VALUES (?, ?, NULL)
      ON CONFLICT(scope) DO UPDATE SET
        limit_bytes = excluded.limit_bytes,
-       last_warned_cycle_start = NULL`,
+       last_warned_cycle_start = CASE
+         WHEN data_limits.limit_bytes = excluded.limit_bytes THEN data_limits.last_warned_cycle_start
+         ELSE NULL
+       END`,
     scope,
     limitBytes,
   );
