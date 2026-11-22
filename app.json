@@ -39,6 +39,14 @@
           "imageWidth": 240
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#363C74",
+          "defaultChannel": "data-limits"
+        }
+      ],
       "expo-sqlite",
       "@react-native-community/datetimepicker",
       [
@@ -117,7 +125,8 @@
         }
       ],
       "./plugins/withQuickActionIconKeep",
-      "expo-background-task"
+      "expo-background-task",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

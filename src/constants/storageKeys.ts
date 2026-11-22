@@ -15,3 +15,11 @@ export const CYCLE_START_DAY_KEY = 'byteur.cycleStartDay';
 export const DEFAULT_CYCLE_START_DAY = 1;
 export const BACKGROUND_CHECK_INTERVAL_KEY = 'byteur.backgroundCheckIntervalMinutes';
 export const DEFAULT_BACKGROUND_CHECK_INTERVAL = 30;
+
+// m9: digest notification preference + when the last one was actually sent
+// (so the background task, firing every BACKGROUND_CHECK_INTERVAL minutes,
+// can tell "already sent today's/this week's digest" from "due").
+export type DigestFrequency = 'off' | 'daily' | 'weekly';
+export const DIGEST_FREQUENCY_KEY = 'byteur.digestFrequency';
+export const DEFAULT_DIGEST_FREQUENCY: DigestFrequency = 'off';
+export const LAST_DIGEST_SENT_KEY = 'byteur.lastDigestSentDate';

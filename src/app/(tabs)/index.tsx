@@ -58,7 +58,7 @@ export default function HomeScreen() {
   // m8: the foreground half of limit checking — instant, free (a couple of
   // already-cheap native calls), once per Home visit rather than on every
   // 5-second poll tick, since a billing-cycle-to-date total doesn't need
-  // sub-5-second freshness. The background task (src/tasks/dataLimitTask.ts)
+  // sub-5-second freshness. The background task (src/tasks/backgroundCheckTask.ts)
   // covers the same check for whenever the app isn't open at all.
   useFocusEffect(
     useCallback(() => {

@@ -41,7 +41,18 @@ export type PerAppRow = PerAppUsage & {
   // never triggers the permission lookup, keeping the common case as cheap
   // as it was before m6.
   permissions: SensitivePermission[];
+  // What percentage of the *other* apps in this same list have less
+  // background usage than this one — pure local statistics over data
+  // already fetched, no new query. `null` when there aren't enough apps in
+  // the list for a percentile to mean anything (see MIN_APPS_FOR_PERCENTILE
+  // below), or for an unflagged row (same scoping as `permissions` — this
+  // framing only matters as context for an already-flagged app).
+  backgroundPercentile: number | null;
 };
+
+// Below this many apps, "higher than N% of your apps" reads as a trivial/
+// misleading stat (e.g. "100% of 1 other app") rather than a real signal.
+const MIN_APPS_FOR_PERCENTILE = 5;
 
 // Takes raw date/month/range strings (or none of them, for "today") rather
 // than a resolved millis range — resolving "today" means calling
@@ -106,38 +117,54 @@ export function usePerAppUsage(
         if (cancelled) return;
       }
 
-      const computed = apps
-        .map((app): PerAppRow => {
-          const mobileTotalBytes = app.mobileForegroundBytes + app.mobileBackgroundBytes;
-          const wifiTotalBytes = app.wifiForegroundBytes + app.wifiBackgroundBytes;
-          // Checked per channel, not combined — an app that is all-Wi-Fi
-          // shouldn't borrow headroom from its (near-zero) mobile usage to
-          // clear the floor, and vice versa; each channel must earn its own
-          // flag.
-          const mobileFlagged =
-            app.mobileBackgroundBytes > BACKGROUND_MIN_BYTES &&
-            app.mobileBackgroundBytes > app.mobileForegroundBytes * BACKGROUND_RATIO_THRESHOLD;
-          const wifiFlagged =
-            app.wifiBackgroundBytes > BACKGROUND_MIN_BYTES &&
-            app.wifiBackgroundBytes > app.wifiForegroundBytes * BACKGROUND_RATIO_THRESHOLD;
-          const flag: FlagKind =
-            mobileFlagged && wifiFlagged
-              ? 'both'
-              : mobileFlagged
-                ? 'mobile'
-                : wifiFlagged
-                  ? 'wifi'
-                  : 'none';
+      const withFlags = apps.map((app) => {
+        const mobileTotalBytes = app.mobileForegroundBytes + app.mobileBackgroundBytes;
+        const wifiTotalBytes = app.wifiForegroundBytes + app.wifiBackgroundBytes;
+        // Checked per channel, not combined — an app that is all-Wi-Fi
+        // shouldn't borrow headroom from its (near-zero) mobile usage to
+        // clear the floor, and vice versa; each channel must earn its own
+        // flag.
+        const mobileFlagged =
+          app.mobileBackgroundBytes > BACKGROUND_MIN_BYTES &&
+          app.mobileBackgroundBytes > app.mobileForegroundBytes * BACKGROUND_RATIO_THRESHOLD;
+        const wifiFlagged =
+          app.wifiBackgroundBytes > BACKGROUND_MIN_BYTES &&
+          app.wifiBackgroundBytes > app.wifiForegroundBytes * BACKGROUND_RATIO_THRESHOLD;
+        const flag: FlagKind =
+          mobileFlagged && wifiFlagged ? 'both' : mobileFlagged ? 'mobile' : wifiFlagged ? 'wifi' : 'none';
+        return {
+          app,
+          mobileTotalBytes,
+          wifiTotalBytes,
+          flag,
+          backgroundBytes: app.mobileBackgroundBytes + app.wifiBackgroundBytes,
+        };
+      });
+
+      // Percentile needs the full set's background-byte distribution first,
+      // so it's a second pass over `withFlags`, not computed inline above.
+      const canComputePercentile = withFlags.length >= MIN_APPS_FOR_PERCENTILE;
+      const computed = withFlags
+        .map((entry): PerAppRow => {
           const permissions =
-            flag === 'none' ? [] : NetworkUsageReader.getSensitivePermissions(app.packageName);
+            entry.flag === 'none' ? [] : NetworkUsageReader.getSensitivePermissions(entry.app.packageName);
+          const backgroundPercentile =
+            canComputePercentile && entry.flag !== 'none'
+              ? Math.round(
+                  (withFlags.filter((other) => other.backgroundBytes < entry.backgroundBytes).length /
+                    (withFlags.length - 1)) *
+                    100,
+                )
+              : null;
           return {
-            ...app,
-            mobileTotalBytes,
-            wifiTotalBytes,
-            totalBytes: mobileTotalBytes + wifiTotalBytes,
-            flag,
-            isNew: newPackages.has(app.packageName),
+            ...entry.app,
+            mobileTotalBytes: entry.mobileTotalBytes,
+            wifiTotalBytes: entry.wifiTotalBytes,
+            totalBytes: entry.mobileTotalBytes + entry.wifiTotalBytes,
+            flag: entry.flag,
+            isNew: newPackages.has(entry.app.packageName),
             permissions,
+            backgroundPercentile,
           };
         })
         .filter((app) => app.totalBytes > 0)

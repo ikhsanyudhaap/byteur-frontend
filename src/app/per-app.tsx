@@ -13,6 +13,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
 import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
+import { buildUsageReportCsv, shareUsageReportCsv } from '@/lib/exportReport';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { SensitivePermission } from '@/modules/network-usage-reader';
 import { mixTowardText } from '@/utils/color';
@@ -179,11 +180,16 @@ function AppRow({
   // data-row labels use (networth.tsx/goals.tsx/debts.tsx), not a new
   // convention. The icon row below is left unlabeled (decorative) since
   // its content is already spoken here.
+  const percentileText =
+    app.backgroundPercentile !== null
+      ? `${t('perApp.percentilePrefix')} ${app.backgroundPercentile}% ${t('perApp.percentileSuffix')}`
+      : null;
   const accessibilityLabel = [
     app.appLabel,
     app.isNew ? t('perApp.newTag') : null,
     badgeText,
     app.permissions.length > 0 ? app.permissions.map((p) => permissionLabel(p, t)).join(', ') : null,
+    percentileText,
     formatBytes(app.totalBytes),
   ]
     .filter(Boolean)
@@ -227,6 +233,14 @@ function AppRow({
             />
           ))}
         </View>
+      )}
+      {percentileText && (
+        <ThemedText
+          type="small"
+          style={[styles.percentileText, { color: accentColor }]}
+          importantForAccessibility="no-hide-descendants">
+          {percentileText}
+        </ThemedText>
       )}
       <View style={styles.statsRow}>
         <ThemedText type="small" style={styles.statText}>
@@ -280,6 +294,16 @@ export default function PerAppScreen() {
     return sortRows(filtered, sortMode);
   }, [rows, search, sortMode]);
 
+  // Exports the full fetched set for this period (`rows`), not whatever a
+  // search/sort has currently narrowed `visibleRows` down to — "export my
+  // usage report" means the period's data, not a filtered subset the user
+  // happens to be looking at right now.
+  const handleExport = () => {
+    Haptics.selectionAsync();
+    const csv = buildUsageReportCsv(rows, t);
+    shareUsageReportCsv(csv, t('perApp.exportDialogTitle'));
+  };
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -294,9 +318,16 @@ export default function PerAppScreen() {
             style={styles.backButton}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </PressDim>
-          <ThemedText type="title" style={styles.title}>
+          <ThemedText type="title" style={[styles.title, styles.titleFlex]}>
             {t('perApp.title')}
           </ThemedText>
+          <PressDim
+            onPress={handleExport}
+            accessibilityRole="button"
+            accessibilityLabel={t('perApp.exportReport')}
+            style={styles.exportButton}>
+            <Ionicons name="share-outline" size={22} color={colors.text} />
+          </PressDim>
         </View>
 
         {loading || !transitionDone ? (
@@ -386,6 +417,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     lineHeight: 34,
+  },
+  titleFlex: {
+    flex: 1,
+  },
+  exportButton: {
+    padding: Spacing.one,
+    marginRight: -Spacing.one,
   },
   centerFill: {
     flex: 1,
@@ -488,6 +526,9 @@ const styles = StyleSheet.create({
   permissionRow: {
     flexDirection: 'row',
     gap: Spacing.one,
+  },
+  percentileText: {
+    fontSize: 11,
   },
   rowLabel: {
     flex: 1,

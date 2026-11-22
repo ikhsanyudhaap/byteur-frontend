@@ -26,11 +26,11 @@ import { I18nProvider, useI18n } from '@/i18n/I18nContext';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 import { registerNotificationHandler } from '@/lib/notifications';
 import { darkenForContrast } from '@/utils/color';
-// m8: side-effect-only import — TaskManager.defineTask must run in the
+// m8/m9: side-effect-only import — TaskManager.defineTask must run in the
 // global scope (per expo-background-task's own docs), not inside a
 // component, so this just needs to be imported once, here, for its module
 // body to execute. Nothing from it is referenced directly in this file.
-import '@/tasks/dataLimitTask';
+import '@/tasks/backgroundCheckTask';
 
 registerNotificationHandler();
 

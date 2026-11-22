@@ -258,10 +258,12 @@ export default function SettingsScreen() {
     wifiLimitBytes,
     cycleStartDay,
     backgroundIntervalMinutes,
+    digestFrequency,
     saveMobileLimit,
     saveWifiLimit,
     setCycleStartDay,
     setBackgroundIntervalMinutes,
+    setDigestFrequency,
   } = useDataLimitsSettings();
 
   return (
@@ -388,6 +390,33 @@ export default function SettingsScreen() {
                   onPress={() => setBackgroundIntervalMinutes(60)}
                 />
               </View>
+            </View>
+          </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('digest.title')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <SectionTitle icon="newspaper-outline" accentColor={accentColor}>
+              {t('digest.title')}
+            </SectionTitle>
+            <View style={styles.chipRow} accessibilityRole="radiogroup">
+              <Chip
+                label={t('digest.off')}
+                selected={digestFrequency === 'off'}
+                onPress={() => setDigestFrequency('off')}
+              />
+              <Chip
+                label={t('digest.daily')}
+                selected={digestFrequency === 'daily'}
+                onPress={() => setDigestFrequency('daily')}
+              />
+              <Chip
+                label={t('digest.weekly')}
+                selected={digestFrequency === 'weekly'}
+                onPress={() => setDigestFrequency('weekly')}
+              />
             </View>
           </SectionCard>
 
