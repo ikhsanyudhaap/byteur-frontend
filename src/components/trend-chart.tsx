@@ -73,6 +73,7 @@ const styles = StyleSheet.create({
   barColumn: {
     flex: 1,
     alignItems: 'center',
+    position: 'relative',
   },
   barTrack: {
     height: CHART_HEIGHT,
@@ -83,8 +84,20 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 2,
   },
+  // Absolutely positioned and wider than a single bar's own column — on a
+  // 30-day chart each column is only ~24px wide (30 bars sharing the card's
+  // width), which fits a 1-digit day ("4", "9") but ellipsizes any 2-digit
+  // one to "…" under `numberOfLines={1}` if the label is confined to its
+  // own bar's column width. Since a label only ever appears on every 5th
+  // bar (`labelEvery`), there's always room on either side for a wider box
+  // centered on that bar without overlapping its neighbors' labels.
   barLabel: {
-    marginTop: Spacing.one,
+    position: 'absolute',
+    top: CHART_HEIGHT + Spacing.one,
+    left: '50%',
+    marginLeft: -20,
+    width: 40,
+    textAlign: 'center',
     fontSize: 10,
   },
 });
