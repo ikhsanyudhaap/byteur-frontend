@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
@@ -13,7 +13,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
 import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
-import { buildUsageReportCsv, shareUsageReportCsv } from '@/lib/exportReport';
+import { buildUsageReportCsv, buildUsageReportHtml, shareUsageReportCsv, shareUsageReportPdf } from '@/lib/exportReport';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { SensitivePermission } from '@/modules/network-usage-reader';
 import { mixTowardText } from '@/utils/color';
@@ -269,6 +269,130 @@ function AppRow({
   );
 }
 
+// Same shape as SortMenu above (centered fade-in Modal, backdrop-press to
+// close) but an action menu, not a persistent mode picker — no option is
+// ever "active," picking one just closes the menu and runs that export.
+// Same two-format popup CalcEI's and CuanDesk's own Reports screens use
+// (their ExportSheet/export-sheet dialogs): a colored icon badge per format
+// (document-text/green for the spreadsheet-ish flat format, document/red
+// for PDF — the same cross-app color convention both siblings already use,
+// not reinvented here) and a spinner that replaces the options while the
+// export is actually running, so a slow device can't look unresponsive or
+// let a second tap queue a second export. Rows use PressDim, matching
+// CuanDesk's own ExportSheet (not PressScale, despite having a visible
+// bordered container — CuanDesk's own press-feedback note says POS screens
+// stay dim-only; ByteUR has no PressScale precedent for a row like this
+// either, SortMenu's own option rows above use PressDim too).
+function ExportMenu({
+  onExportCsv,
+  onExportPdf,
+  colors,
+  t,
+}: {
+  onExportCsv: () => Promise<void>;
+  onExportPdf: () => Promise<void>;
+  colors: ReturnType<typeof useAppTheme>['colors'];
+  t: ReturnType<typeof useI18n>['t'];
+}) {
+  const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const options: {
+    key: 'csv' | 'pdf';
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    badgeColor: string;
+    iconColor: string;
+    run: () => Promise<void>;
+  }[] = [
+    {
+      key: 'csv',
+      label: t('perApp.exportAsCsv'),
+      icon: 'document-text',
+      badgeColor: '#10B98122',
+      iconColor: '#10B981',
+      run: onExportCsv,
+    },
+    {
+      key: 'pdf',
+      label: t('perApp.exportAsPdf'),
+      icon: 'document',
+      badgeColor: '#DC262622',
+      iconColor: '#DC2626',
+      run: onExportPdf,
+    },
+  ];
+
+  const handlePick = async (run: () => Promise<void>) => {
+    Haptics.selectionAsync();
+    setExporting(true);
+    try {
+      await run();
+      setOpen(false);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t('perApp.exportFailedTitle'), t('perApp.exportFailedBody'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <>
+      <PressDim
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setOpen(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={t('perApp.exportReport')}
+        style={styles.exportButton}>
+        <Ionicons name="share-outline" size={22} color={colors.text} />
+      </PressDim>
+
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!exporting) setOpen(false);
+        }}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.sortBackdrop}
+          onPress={() => !exporting && setOpen(false)}>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.sortCard, { backgroundColor: colors.backgroundElement }]}
+            onPress={(e) => e.stopPropagation()}>
+            <ThemedText type="smallBold" style={styles.sortTitle}>
+              {t('perApp.exportFormatTitle')}
+            </ThemedText>
+            {exporting ? (
+              <View style={styles.exportSpinner}>
+                <ActivityIndicator />
+              </View>
+            ) : (
+              options.map((opt) => (
+                <PressDim
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.label}
+                  onPress={() => handlePick(opt.run)}
+                  style={[styles.exportOption, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <View style={[styles.exportOptionIcon, { backgroundColor: opt.badgeColor }]}>
+                    <Ionicons name={opt.icon} size={22} color={opt.iconColor} />
+                  </View>
+                  <ThemedText type="smallBold">{opt.label}</ThemedText>
+                </PressDim>
+              ))
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 export default function PerAppScreen() {
   const { date, month, from, to } = useLocalSearchParams<{
     date?: string;
@@ -276,7 +400,7 @@ export default function PerAppScreen() {
     from?: string;
     to?: string;
   }>();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { colors, gradientColors } = useAppTheme();
 
   const { rows, loading } = usePerAppUsage({ date, month, from, to });
@@ -294,14 +418,17 @@ export default function PerAppScreen() {
     return sortRows(filtered, sortMode);
   }, [rows, search, sortMode]);
 
-  // Exports the full fetched set for this period (`rows`), not whatever a
-  // search/sort has currently narrowed `visibleRows` down to — "export my
+  // Both export the full fetched set for this period (`rows`), not whatever
+  // a search/sort has currently narrowed `visibleRows` down to — "export my
   // usage report" means the period's data, not a filtered subset the user
   // happens to be looking at right now.
-  const handleExport = () => {
-    Haptics.selectionAsync();
+  const handleExportCsv = async () => {
     const csv = buildUsageReportCsv(rows, t);
-    shareUsageReportCsv(csv, t('perApp.exportDialogTitle'));
+    await shareUsageReportCsv(csv, t('perApp.exportDialogTitle'));
+  };
+  const handleExportPdf = async () => {
+    const html = buildUsageReportHtml(rows, t, locale);
+    await shareUsageReportPdf(html, t('perApp.exportDialogTitle'));
   };
 
   return (
@@ -321,13 +448,12 @@ export default function PerAppScreen() {
           <ThemedText type="title" style={[styles.title, styles.titleFlex]}>
             {t('perApp.title')}
           </ThemedText>
-          <PressDim
-            onPress={handleExport}
-            accessibilityRole="button"
-            accessibilityLabel={t('perApp.exportReport')}
-            style={styles.exportButton}>
-            <Ionicons name="share-outline" size={22} color={colors.text} />
-          </PressDim>
+          <ExportMenu
+            onExportCsv={handleExportCsv}
+            onExportPdf={handleExportPdf}
+            colors={colors}
+            t={t}
+          />
         </View>
 
         {loading || !transitionDone ? (
@@ -511,6 +637,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: Spacing.three,
     borderRadius: Spacing.three,
+  },
+  exportOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    marginTop: Spacing.two,
+  },
+  exportOptionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportSpinner: {
+    paddingVertical: Spacing.six,
+    alignItems: 'center',
   },
   separator: {
     height: Spacing.three,
