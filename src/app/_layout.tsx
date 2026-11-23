@@ -18,7 +18,7 @@ import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
@@ -43,7 +43,18 @@ registerNotificationHandler();
 // own comment for why this can't just be "whenever Settings is next
 // opened." Fire-and-forget: nothing in the UI depends on this resolving
 // before the app can render.
-reconcileBackgroundCheckTask();
+//
+// Platform-guarded: ByteUR is Android-only, but `app.json`'s default
+// `web.output: "server"` still makes EAS's Android build evaluate this
+// entire module once for a web/static-export pass, in a plain Node
+// context with no `window` — AsyncStorage's web implementation needs one,
+// so calling this unconditionally broke that pass with a bare
+// `ReferenceError: window is not defined` (confirmed via the EAS build
+// log's actual stack trace, not guessed). `registerNotificationHandler()`
+// above has no such call chain, which is why it never hit this.
+if (Platform.OS !== 'web') {
+  reconcileBackgroundCheckTask();
+}
 
 SplashScreen.preventAutoHideAsync();
 // expo-splash-screen's own native Android exit handler (SplashScreenManager.kt)
