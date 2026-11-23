@@ -3,7 +3,7 @@
     "name": "ByteUR",
     "slug": "byteur",
     "owner": "byteur",
-    "version": "1.5.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "byteur",
