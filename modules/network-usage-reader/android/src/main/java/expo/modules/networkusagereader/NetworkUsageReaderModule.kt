@@ -85,10 +85,18 @@ class NetworkUsageReaderModule : Module() {
       }
     }
 
-    // m6: cross-reference a flagged app's own declared permissions — a
-    // plain manifest read via GET_PERMISSIONS, already-parsed data, no I/O
-    // worth backgrounding (synchronous Function, not AsyncFunction).
-    Function("getSensitivePermissions") { packageName: String ->
+    // m6: cross-reference a flagged app's own declared permissions.
+    // AsyncFunction, not a synchronous Function — `getPackageInfo` is a
+    // real cross-process Binder IPC call to the system PackageManager
+    // service, not a free in-process lookup (same reasoning as
+    // `getTodayTotals` above, which cites Android's own "apps should avoid
+    // calling this on their main thread" docs). usePerAppUsage.ts calls
+    // this once per flagged row — on a device with several background-
+    // heavy apps, a synchronous version would block the JS thread for each
+    // call in a row. Confirmed real risk in code review, not just a style
+    // nit: this was the one native call in this module *not* already
+    // following that convention.
+    AsyncFunction("getSensitivePermissions") { packageName: String ->
       querySensitivePermissions(packageName)
     }
   }

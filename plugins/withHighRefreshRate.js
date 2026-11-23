@@ -9,6 +9,14 @@
 // plugin of the same name. Takes effect in native builds only (the EAS build); Expo Go's native
 // shell is fixed, so this can never be observed there.
 const { withMainActivity } = require("expo/config-plugins");
+// `mergeContents` isn't part of `expo/config-plugins`' own public sub-export (confirmed:
+// `Object.keys(require('expo/config-plugins'))` doesn't include it), so this reaches into
+// `@expo/config-plugins`'s internal build path directly instead. That package is never an
+// explicit dependency here on purpose — `expo-doctor` flags installing it directly as wrong
+// ("should instead use expo/config-plugins"), and itself says to ignore that warning when a
+// plugin genuinely needs something only the full package exports; it's already present
+// transitively (via `expo` and other plugins' own dependency trees) at a version compatible
+// with this SDK.
 const { mergeContents } = require("@expo/config-plugins/build/utils/generateCode");
 
 const KOTLIN_SNIPPET =

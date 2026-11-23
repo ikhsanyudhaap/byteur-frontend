@@ -141,17 +141,44 @@ export function usePerAppUsage(
         };
       });
 
+      // Fetched in parallel for every flagged entry up front, not inline
+      // inside the `.map()` below — `getSensitivePermissions` is a real
+      // cross-process native call (see the Kotlin module's own comment),
+      // so awaiting it one row at a time inside a loop would serialize N
+      // Binder IPC round trips; `Promise.all` lets them overlap instead.
+      const permissionsByPackage = new Map(
+        await Promise.all(
+          withFlags
+            .filter((entry) => entry.flag !== 'none')
+            .map(
+              async (entry) =>
+                [entry.app.packageName, await NetworkUsageReader.getSensitivePermissions(entry.app.packageName)] as const,
+            ),
+        ),
+      );
+      if (cancelled) return;
+
       // Percentile needs the full set's background-byte distribution first,
       // so it's a second pass over `withFlags`, not computed inline above.
       const canComputePercentile = withFlags.length >= MIN_APPS_FOR_PERCENTILE;
       const computed = withFlags
         .map((entry): PerAppRow => {
-          const permissions =
-            entry.flag === 'none' ? [] : NetworkUsageReader.getSensitivePermissions(entry.app.packageName);
+          const permissions = permissionsByPackage.get(entry.app.packageName) ?? [];
+          // `<=`, not `<`, with an explicit self-exclusion — two apps tied
+          // for the single worst background offender in the list is a real
+          // case (e.g. both report zero foreground and the same background
+          // total), and `<` alone would count neither as "higher than" the
+          // other, showing a misleading "higher than 0% of your other
+          // apps" for the very apps the stat is meant to call out. `other
+          // !== entry` relies on these being the same object instances
+          // `withFlags` already holds (reference equality), not a value
+          // comparison, since two distinct non-tied apps can still share a
+          // byte count without being "the same app."
           const backgroundPercentile =
             canComputePercentile && entry.flag !== 'none'
               ? Math.round(
-                  (withFlags.filter((other) => other.backgroundBytes < entry.backgroundBytes).length /
+                  (withFlags.filter((other) => other !== entry && other.backgroundBytes <= entry.backgroundBytes)
+                    .length /
                     (withFlags.length - 1)) *
                     100,
                 )

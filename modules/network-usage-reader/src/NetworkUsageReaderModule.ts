@@ -8,7 +8,7 @@ declare class NetworkUsageReaderModule extends NativeModule<{}> {
   getTotalsForRange(startMillis: number, endMillis: number): Promise<NetworkUsageTotals>;
   getPerAppUsageForRange(startMillis: number, endMillis: number): Promise<PerAppUsage[]>;
   openAppInfo(packageName: string): void;
-  getSensitivePermissions(packageName: string): SensitivePermission[];
+  getSensitivePermissions(packageName: string): Promise<SensitivePermission[]>;
 }
 
 type NetworkUsageReaderAPI = Pick<
@@ -44,7 +44,7 @@ try {
       return [];
     },
     openAppInfo() {},
-    getSensitivePermissions() {
+    async getSensitivePermissions() {
       return [];
     },
   };

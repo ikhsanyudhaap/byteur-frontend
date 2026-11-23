@@ -4,21 +4,16 @@ import {
   DEFAULT_DIGEST_FREQUENCY,
   DIGEST_FREQUENCY_KEY,
   LAST_DIGEST_SENT_KEY,
-  LOCALE_KEY,
   type DigestFrequency,
 } from '@/constants/storageKeys';
-import { type Locale, translations } from '@/i18n/translations';
+import { translations } from '@/i18n/translations';
 import { formatDate, parseDate, startOfLocalDay } from '@/lib/historyDb';
+import { getLocale } from '@/lib/locale';
 import { sendDigestNotification } from '@/lib/notifications';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import { formatBytes } from '@/utils/formatBytes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-async function getLocale(): Promise<Locale> {
-  const stored = await AsyncStorage.getItem(LOCALE_KEY);
-  return stored === 'id' ? 'id' : 'en';
-}
 
 // Daily: covers yesterday (a full elapsed day, not today's still-accruing
 // partial one). Weekly: the 7 full days ending yesterday. Both windows

@@ -20,7 +20,7 @@ class NetworkUsageReaderModule extends NativeModule<{}> {
     return [];
   }
   openAppInfo(): void {}
-  getSensitivePermissions(): SensitivePermission[] {
+  async getSensitivePermissions(): Promise<SensitivePermission[]> {
     return [];
   }
 }

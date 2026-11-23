@@ -32,6 +32,13 @@ export async function migrateHistoryDb(db: SQLiteDatabase) {
       limit_bytes REAL NOT NULL,
       last_warned_cycle_start TEXT
     );
+    CREATE TABLE IF NOT EXISTS crash_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      timestamp TEXT NOT NULL,
+      message TEXT NOT NULL,
+      stack TEXT,
+      app_version TEXT
+    );
   `);
 }
 
@@ -189,13 +196,18 @@ export async function recordSeenApps(
   const existing = new Set(existingRows.map((r) => r.package_name));
   const newPackages = packageNames.filter((pkg) => !existing.has(pkg));
 
-  for (const pkg of newPackages) {
-    await db.runAsync(
-      'INSERT OR IGNORE INTO seen_apps (package_name, first_seen_date) VALUES (?, ?)',
-      pkg,
-      date,
-    );
-  }
+  // Same batching reasoning as upsertDailyAppUsage below — on a first-ever
+  // run, `newPackages` is every installed/used app at once, which would
+  // otherwise be one commit per app.
+  await db.withTransactionAsync(async () => {
+    for (const pkg of newPackages) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO seen_apps (package_name, first_seen_date) VALUES (?, ?)',
+        pkg,
+        date,
+      );
+    }
+  });
 
   return isFirstRun ? new Set() : new Set(newPackages);
 }
@@ -266,24 +278,34 @@ export async function getDeviceUsageTrend(db: SQLiteDatabase, days: number): Pro
 // for apps/days the user actually looked at. `ON CONFLICT` lets today's row
 // be upserted repeatedly through the day as usage accrues, same pattern
 // `upsertDayTotals` above already uses for the device-total table.
+// Wrapped in one transaction, not N bare sequential round trips — a device
+// with 100-200 installed/used apps otherwise means 100-200 individual
+// commit/fsync cycles every single time App Usage is opened for "today."
+// `withTransactionAsync` (not the exclusive variant) is enough here: the
+// goal is batching this loop's own writes into one commit for speed, not
+// isolating it from some other concurrent writer — this function is only
+// ever called from usePerAppUsage.ts's own effect, never from more than
+// one place at a time.
 export async function upsertDailyAppUsage(
   db: SQLiteDatabase,
   date: string,
   apps: { packageName: string; mobileBytes: number; wifiBytes: number }[],
 ): Promise<void> {
-  for (const app of apps) {
-    await db.runAsync(
-      `INSERT INTO daily_app_usage (date, package_name, mobile_bytes, wifi_bytes)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(date, package_name) DO UPDATE SET
-         mobile_bytes = excluded.mobile_bytes,
-         wifi_bytes = excluded.wifi_bytes`,
-      date,
-      app.packageName,
-      app.mobileBytes,
-      app.wifiBytes,
-    );
-  }
+  await db.withTransactionAsync(async () => {
+    for (const app of apps) {
+      await db.runAsync(
+        `INSERT INTO daily_app_usage (date, package_name, mobile_bytes, wifi_bytes)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(date, package_name) DO UPDATE SET
+           mobile_bytes = excluded.mobile_bytes,
+           wifi_bytes = excluded.wifi_bytes`,
+        date,
+        app.packageName,
+        app.mobileBytes,
+        app.wifiBytes,
+      );
+    }
+  });
 }
 
 // Per-app trend — only has data for days App Usage was actually opened with

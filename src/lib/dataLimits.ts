@@ -4,7 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { currentCycleStart } from '@/lib/billingCycle';
 import { parseDate, startOfLocalDay } from '@/lib/historyDb';
 import { sendAppLimitNotification, sendMobileLimitNotification, sendWifiLimitNotification } from '@/lib/notifications';
-import { CYCLE_START_DAY_KEY, DEFAULT_CYCLE_START_DAY } from '@/constants/storageKeys';
+import { CYCLE_START_DAY_KEY, DEFAULT_CYCLE_START_DAY, type DigestFrequency } from '@/constants/storageKeys';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 
 // `scope` is 'mobile', 'wifi', or a package name — package names always
@@ -18,6 +18,17 @@ export type DataLimit = {
   limitBytes: number;
   lastWarnedCycleStart: string | null;
 };
+
+// One shared definition of "is there anything worth a periodic background
+// check" — used both by useDataLimitsSettings.ts's own setters (re-synced
+// after every save) and by backgroundCheckTask.ts's startup reconciliation
+// (re-synced once per app launch, in case Android force-stopped the app and
+// cancelled the periodic job without anything in Settings changing). Having
+// this in one place means a future gating factor (e.g. per-app limits) only
+// needs to change here, not at every call site separately.
+export function shouldRunBackgroundTask(limitsCount: number, digestFrequency: DigestFrequency): boolean {
+  return limitsCount > 0 || digestFrequency !== 'off';
+}
 
 export async function getDataLimits(db: SQLiteDatabase): Promise<DataLimit[]> {
   const rows = await db.getAllAsync<{
@@ -63,8 +74,26 @@ export async function removeDataLimit(db: SQLiteDatabase, scope: string): Promis
   await db.runAsync('DELETE FROM data_limits WHERE scope = ?', scope);
 }
 
-async function markWarned(db: SQLiteDatabase, scope: string, cycleStart: string): Promise<void> {
-  await db.runAsync('UPDATE data_limits SET last_warned_cycle_start = ? WHERE scope = ?', cycleStart, scope);
+// Atomically claims the right to warn for this scope/cycle — `changes > 0`
+// means THIS call just flipped `last_warned_cycle_start` from "not this
+// cycle" to `cycleStart`, so it (and only it) should send the notification.
+// Needed because `checkAllDataLimits` runs from three independent,
+// unsynchronized call sites (Home's focus effect, every Settings save, and
+// the periodic background task on its own SQLite connection) — a plain
+// read-then-later-write (the old `alreadyWarned` check + a separate
+// `markWarned` call after sending) has a real gap between the read and the
+// write where two callers can both see "not yet warned" and both send.
+// Claiming *before* sending, via one atomic UPDATE, closes that gap — only
+// the caller whose UPDATE actually changed a row gets to notify.
+async function tryClaimWarning(db: SQLiteDatabase, scope: string, cycleStart: string): Promise<boolean> {
+  const result = await db.runAsync(
+    `UPDATE data_limits SET last_warned_cycle_start = ?
+     WHERE scope = ? AND (last_warned_cycle_start IS NULL OR last_warned_cycle_start != ?)`,
+    cycleStart,
+    scope,
+    cycleStart,
+  );
+  return result.changes > 0;
 }
 
 // The one shared check both the foreground path (Home, on focus) and the
@@ -96,9 +125,9 @@ export async function checkAllDataLimits(db: SQLiteDatabase): Promise<void> {
       if (alreadyWarned(limit)) continue;
       const used = limit.scope === MOBILE_SCOPE ? mobileUsed : wifiUsed;
       if (used <= limit.limitBytes) continue;
+      if (!(await tryClaimWarning(db, limit.scope, cycleStart))) continue;
       if (limit.scope === MOBILE_SCOPE) await sendMobileLimitNotification();
       else await sendWifiLimitNotification();
-      await markWarned(db, limit.scope, cycleStart);
     }
   }
 
@@ -111,8 +140,8 @@ export async function checkAllDataLimits(db: SQLiteDatabase): Promise<void> {
       if (!app) continue;
       const used = app.mobileForegroundBytes + app.mobileBackgroundBytes;
       if (used <= limit.limitBytes) continue;
+      if (!(await tryClaimWarning(db, limit.scope, cycleStart))) continue;
       await sendAppLimitNotification(app.appLabel);
-      await markWarned(db, limit.scope, cycleStart);
     }
   }
 }

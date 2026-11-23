@@ -18,21 +18,32 @@ import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { LogoMark } from '@/components/logo-mark';
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/i18n/I18nContext';
+import { logCrash, shareCrash } from '@/lib/crashLog';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 import { registerNotificationHandler } from '@/lib/notifications';
 import { darkenForContrast } from '@/utils/color';
-// m8/m9: side-effect-only import — TaskManager.defineTask must run in the
-// global scope (per expo-background-task's own docs), not inside a
-// component, so this just needs to be imported once, here, for its module
-// body to execute. Nothing from it is referenced directly in this file.
-import '@/tasks/backgroundCheckTask';
+// m8/m9: importing this module at all is partly for its side effect —
+// TaskManager.defineTask must run in the global scope (per
+// expo-background-task's own docs), not inside a component, so the module
+// body needs to execute once, here — but `reconcileBackgroundCheckTask` is
+// also used directly, below, so it's one normal named import, not a bare
+// side-effect-only one.
+import { reconcileBackgroundCheckTask } from '@/tasks/backgroundCheckTask';
 
 registerNotificationHandler();
+
+// Re-arms the periodic background check on every cold start, in case
+// Android force-stopped the app or an OEM battery optimizer cancelled the
+// periodic job since the last launch — see reconcileBackgroundCheckTask's
+// own comment for why this can't just be "whenever Settings is next
+// opened." Fire-and-forget: nothing in the UI depends on this resolving
+// before the app can render.
+reconcileBackgroundCheckTask();
 
 SplashScreen.preventAutoHideAsync();
 // expo-splash-screen's own native Android exit handler (SplashScreenManager.kt)
@@ -220,6 +231,69 @@ function RootStack() {
     </RouterThemeProvider>
   );
 }
+
+// expo-router's own route-level error-boundary convention — a route file
+// (including the root layout) can export a named `ErrorBoundary` and the
+// router renders it in place of whatever crashed. Deliberately plain
+// react-native primitives, no `ThemedText`/`ThemedView`/`useAppTheme`/
+// `useI18n` — this screen exists for the case where something has already
+// gone wrong, so it can't lean on any of the app's own context providers
+// possibly being part of what's broken. Logs locally (see crashLog.ts for
+// why this isn't a network call, unlike CalcEI/CuanDesk's self-hosted
+// pattern) and offers a share action for the one already on screen.
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    logCrash(error);
+  }, [error]);
+
+  return (
+    <View style={errorBoundaryStyles.container}>
+      <Text style={errorBoundaryStyles.title}>Something went wrong</Text>
+      <Text style={errorBoundaryStyles.message}>{error.message}</Text>
+      <Pressable onPress={retry} style={errorBoundaryStyles.button}>
+        <Text style={errorBoundaryStyles.buttonText}>Try Again</Text>
+      </Pressable>
+      <Pressable onPress={() => shareCrash(error)} style={[errorBoundaryStyles.button, errorBoundaryStyles.secondaryButton]}>
+        <Text style={errorBoundaryStyles.buttonText}>Share Crash Report</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const errorBoundaryStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 12,
+    backgroundColor: '#1A1A1A',
+  },
+  title: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  message: {
+    color: '#CCCCCC',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  button: {
+    marginTop: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#363C74',
+  },
+  secondaryButton: {
+    backgroundColor: '#3A3A3A',
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

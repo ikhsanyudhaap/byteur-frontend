@@ -1,8 +1,7 @@
 import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { LOCALE_KEY } from '@/constants/storageKeys';
-import { type Locale, translations } from '@/i18n/translations';
+import { translations } from '@/i18n/translations';
+import { getLocale } from '@/lib/locale';
 
 const LIMITS_CHANNEL_ID = 'data-limits';
 // Separate from the limits channel on purpose — a digest is routine
@@ -27,14 +26,7 @@ export function registerNotificationHandler(): void {
   });
 }
 
-// Android 13+ only shows its permission prompt once a channel exists —
-// call this before requestPermissionsAsync, not after.
-async function getLocale(): Promise<Locale> {
-  const stored = await AsyncStorage.getItem(LOCALE_KEY);
-  return stored === 'id' ? 'id' : 'en';
-}
-
-export async function ensureNotificationChannels(): Promise<void> {
+async function ensureNotificationChannels(): Promise<void> {
   const locale = await getLocale();
   await Notifications.setNotificationChannelAsync(LIMITS_CHANNEL_ID, {
     name: translations[locale].limits.channelName,

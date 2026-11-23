@@ -177,10 +177,21 @@ function LimitInputRow({
   const [text, setText] = useState(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
 
   const commit = () => {
-    const parsed = Number(text.trim());
-    if (!text.trim() || !Number.isFinite(parsed) || parsed <= 0) {
-      setText('');
+    const trimmed = text.trim();
+    if (!trimmed) {
+      // Intentionally blank — the only case that actually clears a
+      // configured limit.
       onSave(null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      // Malformed, not blank — e.g. a stray second decimal separator left
+      // mid-edit. Revert the display back to the last real stored value
+      // instead of silently deleting a configured limit (confirmed real
+      // bug: this used to treat any unparseable text the same as an
+      // intentional clear).
+      setText(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
       return;
     }
     onSave(Math.round(parsed * GB_BYTES));

@@ -1,6 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { withDangerousMod, withAndroidManifest } = require('@expo/config-plugins');
+// expo/config-plugins' own sub-export, not @expo/config-plugins directly — both functions
+// used here are part of its public surface (confirmed), and expo-doctor flags installing the
+// full package directly unless a plugin genuinely needs something the sub-export doesn't
+// re-export (see withHighRefreshRate.js's own mergeContents import for that real case).
+const { withDangerousMod, withAndroidManifest } = require('expo/config-plugins');
 
 // expo-quick-actions' androidIcons config bakes "shortcut_history"/"shortcut_settings" into
 // res/mipmap-anydpi-v26 at prebuild time, but the shortcut module only ever looks them up at

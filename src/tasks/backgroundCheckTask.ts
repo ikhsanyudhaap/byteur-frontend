@@ -1,8 +1,16 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as BackgroundTask from 'expo-background-task';
 import { openDatabaseAsync } from 'expo-sqlite';
 import * as TaskManager from 'expo-task-manager';
 
-import { checkAllDataLimits } from '@/lib/dataLimits';
+import {
+  BACKGROUND_CHECK_INTERVAL_KEY,
+  DEFAULT_BACKGROUND_CHECK_INTERVAL,
+  DEFAULT_DIGEST_FREQUENCY,
+  DIGEST_FREQUENCY_KEY,
+  type DigestFrequency,
+} from '@/constants/storageKeys';
+import { checkAllDataLimits, getDataLimits, shouldRunBackgroundTask } from '@/lib/dataLimits';
 import { checkDigest } from '@/lib/digest';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 import { registerNotificationHandler } from '@/lib/notifications';
@@ -48,4 +56,35 @@ export async function registerBackgroundCheckTask(minimumIntervalMinutes: number
 export async function unregisterBackgroundCheckTask(): Promise<void> {
   const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_CHECK_TASK);
   if (isRegistered) await BackgroundTask.unregisterTaskAsync(BACKGROUND_CHECK_TASK);
+}
+
+// Called once at app startup (_layout.tsx) — Android cancels a periodic
+// WorkManager job on a force-stop or an aggressive OEM battery optimizer,
+// and only restores it when the app is next launched, which previously
+// meant only re-running `TaskManager.defineTask` (registers the JS
+// handler) without ever re-arming the actual periodic trigger. Settings
+// still shows the limit/digest as configured either way (it reads straight
+// from SQLite/AsyncStorage), so there was no visible sign the background
+// check had silently stopped firing until the user happened to revisit
+// Settings and resave something. This re-derives "should the task be
+// running" fresh from storage and registers/unregisters to match, the same
+// way useDataLimitsSettings.ts's own setters already do after every save —
+// just run once per launch instead of only after an explicit edit. Opens
+// its own database connection (not useSQLiteContext) so it can run from
+// _layout.tsx's very top, before any provider tree is guaranteed mounted.
+export async function reconcileBackgroundCheckTask(): Promise<void> {
+  const db = await openDatabaseAsync(HISTORY_DB_NAME);
+  await migrateHistoryDb(db);
+  const [limits, digestFrequencyStr, intervalStr] = await Promise.all([
+    getDataLimits(db),
+    AsyncStorage.getItem(DIGEST_FREQUENCY_KEY),
+    AsyncStorage.getItem(BACKGROUND_CHECK_INTERVAL_KEY),
+  ]);
+  const digestFrequency = (digestFrequencyStr as DigestFrequency | null) ?? DEFAULT_DIGEST_FREQUENCY;
+  const intervalMinutes = intervalStr ? Number(intervalStr) : DEFAULT_BACKGROUND_CHECK_INTERVAL;
+  if (shouldRunBackgroundTask(limits.length, digestFrequency)) {
+    await registerBackgroundCheckTask(intervalMinutes);
+  } else {
+    await unregisterBackgroundCheckTask();
+  }
 }

@@ -17,6 +17,7 @@ import {
   MOBILE_SCOPE,
   removeDataLimit,
   setDataLimit,
+  shouldRunBackgroundTask,
   WIFI_SCOPE,
 } from '@/lib/dataLimits';
 import { requestNotificationPermission } from '@/lib/notifications';
@@ -82,7 +83,7 @@ export function useDataLimitsSettings() {
         await setDataLimit(db, MOBILE_SCOPE, bytes);
       }
       const limits = await reloadLimits();
-      await syncBackgroundTask(limits.length > 0 || digestFrequency !== 'off', backgroundIntervalMinutes);
+      await syncBackgroundTask(shouldRunBackgroundTask(limits.length, digestFrequency), backgroundIntervalMinutes);
       // Re-evaluate immediately against the new value — see
       // setDataLimit's own comment on why this isn't left for the next
       // scheduled background check.
@@ -99,7 +100,7 @@ export function useDataLimitsSettings() {
         await setDataLimit(db, WIFI_SCOPE, bytes);
       }
       const limits = await reloadLimits();
-      await syncBackgroundTask(limits.length > 0 || digestFrequency !== 'off', backgroundIntervalMinutes);
+      await syncBackgroundTask(shouldRunBackgroundTask(limits.length, digestFrequency), backgroundIntervalMinutes);
       await checkAllDataLimits(db);
     },
     [db, reloadLimits, syncBackgroundTask, backgroundIntervalMinutes, digestFrequency],
@@ -122,7 +123,7 @@ export function useDataLimitsSettings() {
       setBackgroundIntervalState(minutes);
       await AsyncStorage.setItem(BACKGROUND_CHECK_INTERVAL_KEY, String(minutes));
       const limits = await reloadLimits();
-      await syncBackgroundTask(limits.length > 0 || digestFrequency !== 'off', minutes);
+      await syncBackgroundTask(shouldRunBackgroundTask(limits.length, digestFrequency), minutes);
     },
     [reloadLimits, syncBackgroundTask, digestFrequency],
   );
@@ -133,7 +134,7 @@ export function useDataLimitsSettings() {
       await AsyncStorage.setItem(DIGEST_FREQUENCY_KEY, frequency);
       if (frequency !== 'off') await requestNotificationPermission();
       const limits = await reloadLimits();
-      await syncBackgroundTask(limits.length > 0 || frequency !== 'off', backgroundIntervalMinutes);
+      await syncBackgroundTask(shouldRunBackgroundTask(limits.length, frequency), backgroundIntervalMinutes);
     },
     [reloadLimits, syncBackgroundTask, backgroundIntervalMinutes],
   );
