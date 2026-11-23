@@ -31,6 +31,7 @@
       "expo-localization",
       "./plugins/withFasterModalSlide",
       "./plugins/withHighRefreshRate",
+      "./plugins/withOptionalScreenPortraitFeature",
       [
         "expo-splash-screen",
         {
