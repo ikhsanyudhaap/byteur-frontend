@@ -7,6 +7,21 @@ import type { FlagKind, PerAppRow } from '@/hooks/usePerAppUsage';
 import type { Locale } from '@/i18n/translations';
 import { formatBytes } from '@/utils/formatBytes';
 
+// Mirrors CalcEI's own `exportFileName`/`safeFileSegment` (src/utils/export.ts)
+// — a readable, deterministic name like "ByteUR_Report_26_November_2026"
+// instead of a plain timestamp, so a file sitting in Downloads/Files/an
+// email attachment is recognizable on its own. Strips anything unsafe
+// across both iOS/Android filesystems and share sheets without touching
+// case, same guard CalcEI's version has (a locale's month name is the only
+// realistic source of stray punctuation here).
+function safeFileSegment(s: string): string {
+  return s.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+export function buildExportFileName(fileWord: string, periodSegment: string): string {
+  return safeFileSegment(`ByteUR_${fileWord}_${periodSegment}`);
+}
+
 function csvEscape(value: string): string {
   if (value.includes(',') || value.includes('"') || value.includes('\n')) {
     return `"${value.replace(/"/g, '""')}"`;
@@ -60,13 +75,17 @@ export function buildUsageReportCsv(rows: PerAppRow[], t: (key: string) => strin
   return [header.join(','), ...lines].join('\n');
 }
 
-// A fresh timestamped filename every export, rather than checking/deleting
-// a fixed-name file first — sidesteps needing to verify `File`'s own
-// exists/delete API shape, and leaves a harmless trail of cache files the
-// OS already clears on its own schedule (expo-file-system's `Paths.cache`
-// is explicitly non-durable storage).
-export async function shareUsageReportCsv(csv: string, dialogTitle: string): Promise<void> {
-  const file = new File(Paths.cache, `byteur-usage-report-${Date.now()}.csv`);
+// `fileName` (no extension — see `buildExportFileName`) names both the
+// cache file and what the share sheet/recipient actually sees; re-exporting
+// the exact same period now intentionally produces the exact same name
+// (the share sheet's own Replace/Keep Both prompt handles a repeat export),
+// trading the old timestamp-based uniqueness for a name that's actually
+// recognizable, same tradeoff CalcEI's own export already makes. No need to
+// check/delete an existing cache file first — expo-file-system's
+// `Paths.cache` is explicitly non-durable storage the OS clears on its own
+// schedule regardless.
+export async function shareUsageReportCsv(csv: string, dialogTitle: string, fileName: string): Promise<void> {
+  const file = new File(Paths.cache, `${fileName}.csv`);
   file.create();
   await file.write(csv);
   if (await Sharing.isAvailableAsync()) {
@@ -153,9 +172,9 @@ export function buildUsageReportHtml(rows: PerAppRow[], t: (key: string) => stri
 // this just moves that file to a filename/location we control (confirmed
 // via SDK 58 docs: `File.move()` accepts a `File` destination and updates
 // `uri` to point at the new location) instead of copying bytes through JS.
-export async function shareUsageReportPdf(html: string, dialogTitle: string): Promise<void> {
+export async function shareUsageReportPdf(html: string, dialogTitle: string, fileName: string): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
-  const destination = new File(Paths.cache, `byteur-usage-report-${Date.now()}.pdf`);
+  const destination = new File(Paths.cache, `${fileName}.pdf`);
   await new File(uri).move(destination);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(destination.uri, { mimeType: 'application/pdf', dialogTitle });

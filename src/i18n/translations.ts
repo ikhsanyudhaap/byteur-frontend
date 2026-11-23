@@ -3,6 +3,7 @@ export const translations = {
     common: {
       back: 'Back',
       cancel: 'Cancel',
+      close: 'Close',
       exitAppTitle: 'Exit App?',
       exitAppBody: 'Are you sure you want to exit ByteUR?',
       exit: 'Exit',
@@ -46,6 +47,7 @@ export const translations = {
       trend30Days: '30 Days',
       trendSummary7: 'Total over the last 7 days',
       trendSummary30: 'Total over the last 30 days',
+      exportTitle: 'Export',
     },
     perApp: {
       title: 'App Usage',
@@ -73,6 +75,10 @@ export const translations = {
       percentileSuffix: 'of your other apps',
       exportReport: 'Export Usage Report',
       exportDialogTitle: 'Share Usage Report',
+      // Single word used to build the exported file name, same role as
+      // CalcEI's own `fileWord` (src/utils/export.ts) — e.g.
+      // "ByteUR_Report_26_November_2026".
+      exportFileWord: 'Report',
       exportFormatTitle: 'Export as',
       exportAsCsv: 'CSV',
       exportAsPdf: 'PDF',
@@ -140,6 +146,7 @@ export const translations = {
     common: {
       back: 'Kembali',
       cancel: 'Batal',
+      close: 'Tutup',
       exitAppTitle: 'Keluar Aplikasi?',
       exitAppBody: 'Apakah Anda yakin ingin keluar dari ByteUR?',
       exit: 'Keluar',
@@ -183,6 +190,7 @@ export const translations = {
       trend30Days: '30 Hari',
       trendSummary7: 'Total selama 7 hari terakhir',
       trendSummary30: 'Total selama 30 hari terakhir',
+      exportTitle: 'Ekspor',
     },
     perApp: {
       title: 'Penggunaan Aplikasi',
@@ -210,6 +218,7 @@ export const translations = {
       percentileSuffix: 'aplikasi Anda lainnya',
       exportReport: 'Ekspor Laporan Penggunaan',
       exportDialogTitle: 'Bagikan Laporan Penggunaan',
+      exportFileWord: 'Laporan',
       exportFormatTitle: 'Ekspor sebagai',
       exportAsCsv: 'CSV',
       exportAsPdf: 'PDF',

@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
@@ -17,12 +18,21 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useDeviceUsageTrend } from '@/hooks/useDeviceUsageTrend';
 import { useMonthTotals } from '@/hooks/useMonthTotals';
 import { useNetworkUsage } from '@/hooks/useNetworkUsage';
+import { fetchPerAppUsage, type PerAppUsageOptions } from '@/hooks/usePerAppUsage';
 import { useRangeTotals } from '@/hooks/useRangeTotals';
 import { useUsageHistory } from '@/hooks/useUsageHistory';
 import { useI18n } from '@/i18n/I18nContext';
+import type { Locale } from '@/i18n/translations';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
 import { formatDate, formatMonth, parseDate } from '@/lib/historyDb';
+import {
+  buildExportFileName,
+  buildUsageReportCsv,
+  buildUsageReportHtml,
+  shareUsageReportCsv,
+  shareUsageReportPdf,
+} from '@/lib/exportReport';
 
 type PeriodMode = 'day' | 'month';
 
@@ -43,6 +53,53 @@ function dayLabelWithYear(dateStr: string, locale: string): string {
     month: 'short',
     year: 'numeric',
   }).format(parseDate(dateStr));
+}
+
+// Describes whatever period the Day/Month/Custom filter row currently has
+// selected — the single source both the "View App Usage" push and the new
+// header export menu resolve their actual query/label/filename from, so
+// the two can never disagree about what "the current period" means.
+type PeriodDescriptor =
+  | { kind: 'day'; date: string }
+  | { kind: 'month'; month: string }
+  | { kind: 'range'; from: string; to: string };
+
+function periodToParams(period: PeriodDescriptor): PerAppUsageOptions {
+  switch (period.kind) {
+    case 'day':
+      return { date: period.date };
+    case 'month':
+      return { month: period.month };
+    case 'range':
+      return { from: period.from, to: period.to };
+  }
+}
+
+// The period portion of the exported file name — mirrors CalcEI's own
+// `periodFileSegment` (src/utils/export.ts): locale-aware month names,
+// underscore-joined since this becomes part of a file name rather than
+// on-screen text, range falling back to a start–end span.
+function periodFileSegment(period: PeriodDescriptor, locale: string): string {
+  const monthName = (d: Date) =>
+    new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', { month: 'long' }).format(d);
+  switch (period.kind) {
+    case 'day': {
+      const d = parseDate(period.date);
+      return `${d.getDate()}_${monthName(d)}_${d.getFullYear()}`;
+    }
+    case 'month': {
+      const d = parseMonthKey(period.month);
+      return `${monthName(d)}_${d.getFullYear()}`;
+    }
+    case 'range': {
+      const from = parseDate(period.from);
+      const to = parseDate(period.to);
+      const sameYear = from.getFullYear() === to.getFullYear();
+      const head = `${from.getDate()}_${monthName(from)}${sameYear ? '' : `_${from.getFullYear()}`}`;
+      const tail = `${to.getDate()}_${monthName(to)}_${to.getFullYear()}`;
+      return `${head}-${tail}`;
+    }
+  }
 }
 
 function parseMonthKey(monthKey: string): Date {
@@ -81,6 +138,25 @@ function selectedDayLabel(
   if (!selectedDate) return '';
   const index = availableDates.indexOf(selectedDate);
   return chipLabel(index, selectedDate, locale, t);
+}
+
+// On-screen (not file-name) version of a period — what the export menu's
+// title shows next to "Export", same "Export · <period>" shape CalcEI's
+// own export sheet title uses.
+function periodDisplayLabel(
+  period: PeriodDescriptor,
+  availableDates: string[],
+  locale: string,
+  t: (key: string) => string,
+): string {
+  switch (period.kind) {
+    case 'day':
+      return selectedDayLabel(period.date, availableDates, locale, t);
+    case 'month':
+      return monthLabel(period.month, locale);
+    case 'range':
+      return `${dayLabelWithYear(period.from, locale)} – ${dayLabelWithYear(period.to, locale)}`;
+  }
 }
 
 // Android's own date-picker dialog, same imperative API CalcEI uses for a
@@ -515,6 +591,158 @@ function DateRangePopup({
   );
 }
 
+// CalcEI's own export-sheet shape ("Export · <period>" title with an
+// explicit close X, not just a plain title + backdrop-tap-to-close like
+// this screen's other popups, since the period here names what's about to
+// be exported, not a filter being chosen) — reuses `popupBackdrop`/
+// `popupCard` for the shell, same as every other popup on this screen. The
+// two format rows (colored icon badge + bold label, spinner replacing them
+// while exporting) are the same shape ByteUR's per-app screen used to own,
+// just moved here — see this round's own note on why: exporting a whole
+// period's usage shouldn't require drilling into "View App Usage" first.
+function ExportMenu({
+  period,
+  periodLabel,
+  fileSegment,
+  disabled,
+  locale,
+  colors,
+  t,
+}: {
+  period: PeriodDescriptor | null;
+  periodLabel: string;
+  fileSegment: string;
+  disabled: boolean;
+  locale: Locale;
+  colors: ReturnType<typeof useAppTheme>['colors'];
+  t: ReturnType<typeof useI18n>['t'];
+}) {
+  const db = useSQLiteContext();
+  const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const options: {
+    key: 'csv' | 'pdf';
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    badgeColor: string;
+    iconColor: string;
+  }[] = [
+    {
+      key: 'csv',
+      label: t('perApp.exportAsCsv'),
+      icon: 'document-text',
+      badgeColor: '#10B98122',
+      iconColor: '#10B981',
+    },
+    {
+      key: 'pdf',
+      label: t('perApp.exportAsPdf'),
+      icon: 'document',
+      badgeColor: '#DC262622',
+      iconColor: '#DC2626',
+    },
+  ];
+
+  // Fetches this period's rows fresh on each pick, rather than keeping a
+  // live subscription open for however long the Export menu might sit
+  // unused — see `fetchPerAppUsage`'s own comment on why that's the point
+  // of it being a plain async function and not another hook.
+  const handlePick = async (kind: 'csv' | 'pdf') => {
+    if (!period) return;
+    Haptics.selectionAsync();
+    setExporting(true);
+    try {
+      const rows = await fetchPerAppUsage(db, periodToParams(period));
+      const fileName = buildExportFileName(t('perApp.exportFileWord'), fileSegment);
+      if (kind === 'csv') {
+        const csv = buildUsageReportCsv(rows, t);
+        await shareUsageReportCsv(csv, t('perApp.exportDialogTitle'), fileName);
+      } else {
+        const html = buildUsageReportHtml(rows, t, locale);
+        await shareUsageReportPdf(html, t('perApp.exportDialogTitle'), fileName);
+      }
+      setOpen(false);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t('perApp.exportFailedTitle'), t('perApp.exportFailedBody'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <>
+      <PressDim
+        onPress={() => {
+          if (disabled) return;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setOpen(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={t('perApp.exportReport')}
+        disabled={disabled}
+        style={[
+          styles.exportTrigger,
+          { backgroundColor: colors.backgroundElement, borderColor: colors.border },
+          disabled && styles.exportTriggerDisabled,
+        ]}>
+        <Ionicons name="download-outline" size={20} color={colors.text} />
+      </PressDim>
+
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!exporting) setOpen(false);
+        }}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.exportBackdrop}
+          onPress={() => !exporting && setOpen(false)}>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
+            onPress={(e) => e.stopPropagation()}>
+            <View style={styles.exportHeader}>
+              <ThemedText type="smallBold" style={styles.exportHeaderTitle} numberOfLines={1}>
+                {t('history.exportTitle')} · {periodLabel}
+              </ThemedText>
+              <PressDim
+                onPress={() => !exporting && setOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}
+                style={styles.exportCloseButton}>
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </PressDim>
+            </View>
+            {exporting ? (
+              <View style={styles.exportSpinner}>
+                <ActivityIndicator />
+              </View>
+            ) : (
+              options.map((opt) => (
+                <PressDim
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.label}
+                  onPress={() => handlePick(opt.key)}
+                  style={[styles.exportOption, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <View style={[styles.exportOptionIcon, { backgroundColor: opt.badgeColor }]}>
+                    <Ionicons name={opt.icon} size={22} color={opt.iconColor} />
+                  </View>
+                  <ThemedText type="smallBold">{opt.label}</ThemedText>
+                </PressDim>
+              ))
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 export default function HistoryScreen() {
   const { t, locale } = useI18n();
   const { colors, gradientColors } = useAppTheme();
@@ -561,6 +789,24 @@ export default function HistoryScreen() {
   const oldestMonthKey =
     availableDates.length > 0 ? availableDates[availableDates.length - 1].slice(0, 7) : currentMonthKey;
 
+  // What the Day/Month/Custom filter row currently resolves to — the same
+  // thing "View App Usage" below already derives inline, factored out here
+  // so the new header export button (which needs the identical period, not
+  // a filtered/narrowed view of it) can't drift out of sync with it. `null`
+  // only when Day mode has no selected date yet (no recorded data at all).
+  const currentPeriod: PeriodDescriptor | null =
+    customActive && customFrom && customTo
+      ? { kind: 'range', from: customFrom, to: customTo }
+      : periodMode === 'day'
+        ? selectedDate
+          ? { kind: 'day', date: selectedDate }
+          : null
+        : { kind: 'month', month: selectedMonth };
+  const currentPeriodLabel = currentPeriod
+    ? periodDisplayLabel(currentPeriod, availableDates, locale, t)
+    : '';
+  const currentPeriodFileSegment = currentPeriod ? periodFileSegment(currentPeriod, locale) : '';
+
   const handleEnablePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     openUsageAccessSettings();
@@ -596,9 +842,18 @@ export default function HistoryScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <ThemedText type="title" style={styles.title}>
+          <ThemedText type="title" style={[styles.title, styles.titleFlex]}>
             {t('history.title')}
           </ThemedText>
+          <ExportMenu
+            period={currentPeriod}
+            periodLabel={currentPeriodLabel}
+            fileSegment={currentPeriodFileSegment}
+            disabled={!hasAccess || !currentPeriod}
+            locale={locale}
+            colors={colors}
+            t={t}
+          />
         </View>
 
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
@@ -718,12 +973,8 @@ export default function HistoryScreen() {
               <PressScale
                 onPress={() => {
                   Haptics.selectionAsync();
-                  if (customActive && customFrom && customTo) {
-                    router.push({ pathname: '/per-app', params: { from: customFrom, to: customTo } });
-                  } else if (periodMode === 'day') {
-                    if (selectedDate) router.push({ pathname: '/per-app', params: { date: selectedDate } });
-                  } else {
-                    router.push({ pathname: '/per-app', params: { month: selectedMonth } });
+                  if (currentPeriod) {
+                    router.push({ pathname: '/per-app', params: periodToParams(currentPeriod) });
                   }
                 }}
                 accessibilityRole="button"
@@ -785,6 +1036,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     paddingBottom: Spacing.three,
@@ -796,6 +1050,54 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     lineHeight: 34,
+  },
+  titleFlex: {
+    flex: 1,
+  },
+  exportTrigger: {
+    width: 40,
+    height: 40,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportTriggerDisabled: {
+    opacity: 0.4,
+  },
+  exportHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    paddingBottom: Spacing.three,
+  },
+  exportHeaderTitle: {
+    flex: 1,
+  },
+  exportCloseButton: {
+    padding: Spacing.one,
+    marginRight: -Spacing.one,
+  },
+  exportOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    marginTop: Spacing.two,
+  },
+  exportOptionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportSpinner: {
+    paddingVertical: Spacing.six,
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,
@@ -868,11 +1170,28 @@ const styles = StyleSheet.create({
   rangeApplyButton: {
     flex: 1.4,
   },
+  // CalcEI's own shared "Popup"/SortMenu backdrop (PickerPopups.tsx,
+  // SortMenu.tsx) uses `spacing['2xl']` (32) side padding for every "pick
+  // one" menu — period type, month, custom range, avatar, sort — not the
+  // 24 the export dialog uses below, and not a wider 64. Spacing.five (32)
+  // matches that exactly.
   popupBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
     justifyContent: 'center',
-    padding: Spacing.six,
+    padding: Spacing.five,
+  },
+  // Same shell as `popupBackdrop`, but Spacing.four (24) side padding, not
+  // Spacing.six (64) — matches CalcEI's own export dialog's real margin
+  // (`spacing.xl`, 24, in KeyboardSheet.tsx's `dialogWrap`). `popupBackdrop`
+  // itself stays untouched for the other (deliberately narrower) picker
+  // popups on this screen — this dialog is meant to read as a wide card
+  // close to CalcEI's own, not a compact picker menu.
+  exportBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    padding: Spacing.four,
   },
   popupCard: {
     borderRadius: Spacing.four,
