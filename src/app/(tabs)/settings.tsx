@@ -333,28 +333,6 @@ export default function SettingsScreen() {
           </SectionCard>
 
           <ThemedText type="smallBold" style={styles.groupLabel}>
-            {t('settings.language')}
-          </ThemedText>
-
-          <SectionCard accentColor={accentColor}>
-            <SectionTitle icon="language-outline" accentColor={accentColor}>
-              {t('settings.language')}
-            </SectionTitle>
-            <View style={styles.chipRow} accessibilityRole="radiogroup">
-              <Chip
-                label={t('settings.languageEnglish')}
-                selected={locale === 'en'}
-                onPress={() => setLocale('en')}
-              />
-              <Chip
-                label={t('settings.languageIndonesian')}
-                selected={locale === 'id'}
-                onPress={() => setLocale('id')}
-              />
-            </View>
-          </SectionCard>
-
-          <ThemedText type="smallBold" style={styles.groupLabel}>
             {t('limits.title')}
           </ThemedText>
 
@@ -401,6 +379,28 @@ export default function SettingsScreen() {
                   onPress={() => setBackgroundIntervalMinutes(60)}
                 />
               </View>
+            </View>
+          </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('settings.language')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <SectionTitle icon="language-outline" accentColor={accentColor}>
+              {t('settings.language')}
+            </SectionTitle>
+            <View style={styles.chipRow} accessibilityRole="radiogroup">
+              <Chip
+                label={t('settings.languageEnglish')}
+                selected={locale === 'en'}
+                onPress={() => setLocale('en')}
+              />
+              <Chip
+                label={t('settings.languageIndonesian')}
+                selected={locale === 'id'}
+                onPress={() => setLocale('id')}
+              />
             </View>
           </SectionCard>
 
