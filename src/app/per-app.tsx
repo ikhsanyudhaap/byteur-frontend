@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
 import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
@@ -160,7 +161,12 @@ function flagBadgeText(flag: FlagKind, t: ReturnType<typeof useI18n>['t']): stri
   }
 }
 
-function AppRow({
+// React.memo'd — per-app.tsx's FlatList can show every installed app (can
+// run into the hundreds on a real device), and `visibleRows` is recomputed
+// on every search/sort change without rebuilding the underlying `app`
+// objects themselves, so an unaffected row's props stay referentially
+// identical across those re-renders and this skips re-rendering it.
+const AppRow = memo(function AppRow({
   app,
   accentColor,
   flaggedBg,
@@ -266,7 +272,7 @@ function AppRow({
       </View>
     </PressDim>
   );
-}
+});
 
 export default function PerAppScreen() {
   const { date, month, from, to } = useLocalSearchParams<{
@@ -284,14 +290,17 @@ export default function PerAppScreen() {
   const flaggedBg = `${gradientColors[0]}22`;
 
   const [search, setSearch] = useState('');
+  // The input stays bound to the raw state so typing never lags; only the
+  // filtering below waits for typing to pause.
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [sortMode, setSortMode] = useState<SortMode>('usage-desc');
   const visibleRows = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = debouncedSearch.trim().toLowerCase();
     const filtered = query
       ? rows.filter((app) => app.appLabel.toLowerCase().includes(query))
       : rows;
     return sortRows(filtered, sortMode);
-  }, [rows, search, sortMode]);
+  }, [rows, debouncedSearch, sortMode]);
 
   return (
     <ThemedView style={styles.container}>
