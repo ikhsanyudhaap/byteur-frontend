@@ -23,9 +23,9 @@ type NetworkUsageReaderAPI = Pick<
 
 // A dev-client/Expo Go binary built before this module was added doesn't
 // have it registered, and requireNativeModule() throws synchronously at
-// import time — same fallback pattern as payment-notification-listener.
-// "Not granted" / zeroed totals is the correct state to report when the
-// native reader genuinely isn't available yet, not a crash.
+// import time. "Not granted" / zeroed totals is the correct state to
+// report when the native reader genuinely isn't available yet, not a
+// crash.
 let native: NetworkUsageReaderAPI;
 try {
   native = requireNativeModule<NetworkUsageReaderModule>('NetworkUsageReader');

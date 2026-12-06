@@ -1,56 +1,50 @@
-# Welcome to your Expo app 👋
+# ByteUR
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A local-only Android app for monitoring mobile data and Wi-Fi usage in real time — no account, no backend, no data leaving the device.
 
-## Get started
+## Features
 
-1. Install dependencies
+- **Live usage totals** — mobile data and Wi-Fi usage for today, with history by day, week, month, or a custom date range.
+- **Per-app breakdown** — see which apps are using data, split by foreground vs. background usage, so you can spot an app quietly burning data while you're not using it.
+- **Sensitive permission flags** — per-app rows surface which sensitive permissions (location, camera, microphone, contacts, SMS, call log) an app has actually been granted, not just declared.
+- **Billing-cycle aware** — set your carrier's billing cycle start day and get totals aligned to it instead of the calendar month.
+- **Data limit alerts** — set a cap and get notified as usage approaches or crosses it.
+- **Daily/weekly digest** — optional notification summarizing usage over the last day or week.
+- **Home screen widgets** — small, medium, and large widgets showing current usage at a glance.
+- **Quick actions** — long-press the app icon to jump straight to History or Settings.
+- **PDF export** — generate and share a usage report for any period.
+- **Bilingual** — full English and Indonesian localization.
+- **Light/dark/system theme**, with a few gradient accent variants.
 
-   ```bash
-   npm install
-   ```
+## How it works
 
-2. Start the app
+ByteUR reads usage data directly from Android's `NetworkStatsManager` via a small native Expo module (`modules/network-usage-reader`). This requires the user to grant "Usage access" in system settings — the same permission Android's own Settings/Data Usage screen relies on. All processing and storage (SQLite, via `expo-sqlite`) happens on-device; nothing is sent to any server.
 
-   ```bash
-   npx expo start
-   ```
+## Tech stack
 
-In the output, you'll find options to open the app in a
+- [Expo](https://expo.dev) / React Native, with [Expo Router](https://docs.expo.dev/router/introduction/) for navigation
+- A custom native module (Kotlin) for reading `NetworkStatsManager` data and per-app permissions
+- `expo-sqlite` for local history storage, `expo-background-task` for periodic checks
+- `react-native-android-widget` for the home screen widgets
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting started
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+This app depends on native code (the usage-reader module, widgets), so it needs a development build — it won't run in Expo Go. Use `npx expo run:android` locally, or `eas build --profile development`.
 
-### Other setup steps
+### Useful commands
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx expo lint        # lint
+npx tsc --noEmit      # typecheck
+npm test              # unit tests
+npx expo-doctor       # diagnose dependency/config issues
+```
 
-## Learn more
+## License
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+MIT — see [LICENSE](LICENSE).

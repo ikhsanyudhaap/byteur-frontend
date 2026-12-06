@@ -7,9 +7,8 @@
        (Settings.ACTION_USAGE_ACCESS_SETTINGS, opened from the JS side via
        Linking.sendIntent — see modules/network-usage-reader/src). The
        manifest merger pulls this into the app's final manifest from this
-       library module, same pattern as the BIND_NOTIFICATION_LISTENER_SERVICE
-       permission in payment-notification-listener. tools:ignore is required
-       here because lint otherwise flags declaring a protected permission. -->
+       library module. tools:ignore is required here because lint
+       otherwise flags declaring a protected permission. -->
   <uses-permission
       android:name="android.permission.PACKAGE_USAGE_STATS"
       tools:ignore="ProtectedPermissions" />
