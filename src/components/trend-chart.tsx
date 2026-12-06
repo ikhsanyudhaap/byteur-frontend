@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import type { TrendPoint } from '@/lib/historyDb';
+import { formatBytes } from '@/utils/formatBytes';
 
 const CHART_HEIGHT = 80;
 // A true 0px bar for a genuinely zero-usage day is indistinguishable from
@@ -29,31 +30,49 @@ export function TrendChart({ data, accessibilityLabel }: { data: TrendPoint[]; a
 
   return (
     <View accessible accessibilityLabel={accessibilityLabel}>
-      <View style={styles.bars} importantForAccessibility="no-hide-descendants">
-        {data.map((point, index) => {
-          const heightRatio = point.bytes / maxBytes;
-          const barHeight = Math.max(MIN_BAR_HEIGHT, Math.round(heightRatio * CHART_HEIGHT));
-          return (
-            <View key={point.date} style={styles.barColumn}>
-              <View style={styles.barTrack}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: barHeight,
-                      backgroundColor: point.bytes > 0 ? gradientColors[0] : colors.border,
-                    },
-                  ]}
-                />
+      <View style={styles.chartArea}>
+        {/* A plain reference line and figure for the tallest bar, not a
+            full tick axis — the bars themselves only ever show relative
+            height, so there was previously no way to read "about how much"
+            off the chart itself, only off the total caption below it. This
+            overlay is sized and positioned to match `barTrack`'s own
+            rendered bounds exactly (bottom-anchored, CHART_HEIGHT tall),
+            not a guess at the "bars" row's internal 20px label margin. */}
+        <View style={styles.maxLineOverlay} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+          <ThemedText
+            type="small"
+            numberOfLines={1}
+            style={[styles.maxLabel, { color: colors.textSecondary }]}>
+            {formatBytes(maxBytes)}
+          </ThemedText>
+          <View style={[styles.maxLine, { backgroundColor: colors.border }]} />
+        </View>
+        <View style={styles.bars} importantForAccessibility="no-hide-descendants">
+          {data.map((point, index) => {
+            const heightRatio = point.bytes / maxBytes;
+            const barHeight = Math.max(MIN_BAR_HEIGHT, Math.round(heightRatio * CHART_HEIGHT));
+            return (
+              <View key={point.date} style={styles.barColumn}>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: barHeight,
+                        backgroundColor: point.bytes > 0 ? gradientColors[0] : colors.border,
+                      },
+                    ]}
+                  />
+                </View>
+                {(index % labelEvery === 0 || index === data.length - 1) && (
+                  <ThemedText type="small" style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {dayOfMonth(point.date)}
+                  </ThemedText>
+                )}
               </View>
-              {(index % labelEvery === 0 || index === data.length - 1) && (
-                <ThemedText type="small" style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {dayOfMonth(point.date)}
-                </ThemedText>
-              )}
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -64,6 +83,30 @@ function dayOfMonth(dateStr: string): string {
 }
 
 const styles = StyleSheet.create({
+  chartArea: {
+    position: 'relative',
+  },
+  // Bottom-anchored and exactly CHART_HEIGHT tall — the same box
+  // `barTrack` itself occupies within `bars` (that row is taller, to leave
+  // room below for the day-number labels, and bottom-aligns its children),
+  // so this overlay's top edge lands exactly where a 100%-height bar's top
+  // would.
+  maxLineOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: CHART_HEIGHT,
+  },
+  maxLine: {
+    height: 1,
+  },
+  maxLabel: {
+    position: 'absolute',
+    top: -16,
+    right: 0,
+    fontSize: 10,
+  },
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',

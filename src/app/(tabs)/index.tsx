@@ -22,11 +22,14 @@ import { ThemedView } from '@/components/themed-view';
 import { UsageRow } from '@/components/usage-row';
 import { BottomTabInset, CardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useDeviceUsageTrend } from '@/hooks/useDeviceUsageTrend';
 import { useExitConfirmation } from '@/hooks/useExitConfirmation';
 import { useNetworkUsage } from '@/hooks/useNetworkUsage';
+import { useUsageHistory } from '@/hooks/useUsageHistory';
 import { useI18n } from '@/i18n/I18nContext';
 import { checkAllDataLimits } from '@/lib/dataLimits';
 import { darkenForContrast } from '@/utils/color';
+import { formatBytes } from '@/utils/formatBytes';
 
 // A radar-ping ring: expands outward and fades, repeating — the "idea from
 // the subject" for a network-monitoring hero (a signal being watched), not
@@ -55,6 +58,25 @@ export default function HomeScreen() {
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
   useExitConfirmation();
   const db = useSQLiteContext();
+  // A plain daily-average baseline for today's still-accumulating totals —
+  // "every relative figure names its baseline" (the taste-critique pass's
+  // own finding): rather than a colored up/down delta (there's no inherent
+  // "good direction" for personal data usage, unlike a B2B metric), this
+  // just states the number and the exact window it covers. `availableDates`
+  // (from the same `daily_usage` table History's trend chart reads) is what
+  // bounds the window honestly — requesting more days than have ever been
+  // backfilled would zero-pad pre-install dates into the average and drag
+  // it down. The trailing point is always today itself (still live,
+  // partial) and is dropped before averaging, never compared against a
+  // full day in progress.
+  const { availableDates } = useUsageHistory();
+  const trendDays = Math.max(1, Math.min(8, availableDates.length));
+  const { points: recentTrend } = useDeviceUsageTrend(trendDays, availableDates.length);
+  const completedDays = recentTrend.slice(0, -1);
+  const dailyAverageBytes =
+    completedDays.length > 0
+      ? completedDays.reduce((sum, p) => sum + p.bytes, 0) / completedDays.length
+      : null;
   // m8: the foreground half of limit checking — instant, free (a couple of
   // already-cheap native calls), once per Home visit rather than on every
   // 5-second poll tick, since a billing-cycle-to-date total doesn't need
@@ -116,6 +138,13 @@ export default function HomeScreen() {
               txBytes={totals.wifiTxBytes}
               accentColor={heroColors[1]}
             />
+            {dailyAverageBytes !== null && (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.dailyAverageCaption}>
+                {t('home.dailyAveragePrefix')}
+                {completedDays.length}
+                {t('home.dailyAverageSuffix')}: {formatBytes(dailyAverageBytes)}
+              </ThemedText>
+            )}
             <PressScale
               onPress={() => {
                 Haptics.selectionAsync();
@@ -223,6 +252,10 @@ const styles = StyleSheet.create({
   },
   onGradientText: {
     color: '#FFFFFF',
+  },
+  dailyAverageCaption: {
+    textAlign: 'center',
+    marginTop: -Spacing.one,
   },
   viewAppUsageRow: {
     flexDirection: 'row',

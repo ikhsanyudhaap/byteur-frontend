@@ -761,7 +761,7 @@ export default function HistoryScreen() {
   // gradient variants (same bug/fix as UsageRow's icon).
   const chipTextColor = mixTowardText(accentColor, colors.text);
 
-  const [periodMode, setPeriodMode] = useState<PeriodMode>('day');
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
   const currentMonthKey = formatMonth(new Date());
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
@@ -1284,5 +1284,6 @@ const styles = StyleSheet.create({
   },
   trendSummary: {
     textAlign: 'center',
+    marginTop: Spacing.two,
   },
 });

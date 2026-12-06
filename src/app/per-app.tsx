@@ -248,9 +248,14 @@ const AppRow = memo(function AppRow({
         </ThemedText>
       )}
       <View style={styles.statsRow}>
-        <ThemedText type="small" style={styles.statText}>
-          {t('home.mobileData')}: {formatBytes(app.mobileTotalBytes)}
-        </ThemedText>
+        <View style={styles.statCell}>
+          <ThemedText type="small" style={styles.statLabel}>
+            {t('home.mobileData')}
+          </ThemedText>
+          <ThemedText type="small" style={styles.statValue}>
+            {formatBytes(app.mobileTotalBytes)}
+          </ThemedText>
+        </View>
         {/* The badge (or lack of one) is driven entirely by the background
             portion of these numbers, not the totals on this side — surfacing
             it is what actually lets someone verify the flag is working,
@@ -258,17 +263,32 @@ const AppRow = memo(function AppRow({
             wrong at a glance but usually just means the traffic was
             foreground. Combined across both channels (not split per-channel
             like Mobile Data/Wi-Fi) to stay one short line per app. */}
-        <ThemedText type="small" style={styles.backgroundStatText}>
-          {t('perApp.foreground')}: {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes)}
-        </ThemedText>
+        <View style={styles.statCell}>
+          <ThemedText type="small" style={[styles.statLabel, styles.backgroundStatText]}>
+            {t('perApp.foreground')}
+          </ThemedText>
+          <ThemedText type="small" style={[styles.statValue, styles.backgroundStatText]}>
+            {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes)}
+          </ThemedText>
+        </View>
       </View>
       <View style={styles.statsRow}>
-        <ThemedText type="small" style={styles.statText}>
-          {t('home.wifi')}: {formatBytes(app.wifiTotalBytes)}
-        </ThemedText>
-        <ThemedText type="small" style={styles.backgroundStatText}>
-          {t('perApp.background')}: {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes)}
-        </ThemedText>
+        <View style={styles.statCell}>
+          <ThemedText type="small" style={styles.statLabel}>
+            {t('home.wifi')}
+          </ThemedText>
+          <ThemedText type="small" style={styles.statValue}>
+            {formatBytes(app.wifiTotalBytes)}
+          </ThemedText>
+        </View>
+        <View style={styles.statCell}>
+          <ThemedText type="small" style={[styles.statLabel, styles.backgroundStatText]}>
+            {t('perApp.background')}
+          </ThemedText>
+          <ThemedText type="small" style={[styles.statValue, styles.backgroundStatText]}>
+            {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes)}
+          </ThemedText>
+        </View>
       </View>
     </PressDim>
   );
@@ -362,6 +382,7 @@ export default function PerAppScreen() {
             <FlatList
               data={visibleRows}
               keyExtractor={(app) => app.packageName}
+              keyboardDismissMode="on-drag"
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => (
                 <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} colors={colors} />
@@ -532,6 +553,18 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  // Each half of a stats row is its own label-left/value-right pair, not one
+  // "Label: value" sentence — a sentence's value lands at a different x
+  // position on every row depending on the label's own width ("Mobile
+  // Data: " vs "Wi-Fi: "), so the actual numbers never lined up scanning
+  // down the list. Splitting into a flex cell with space-between puts every
+  // row's value flush against the same two edges (the row's midpoint and
+  // its right edge) instead.
+  statCell: {
+    flex: 1,
+    flexDirection: 'row',
     justifyContent: 'space-between',
   },
   // Smaller than the shared `small` type's 14/20 (ThemedText) — a per-row
@@ -539,14 +572,21 @@ const styles = StyleSheet.create({
   // app-wide. Keeps these two value rows from reading as cramped once a
   // row holds 4 stat values across 2 lines, without shrinking the app
   // name above (`rowLabel`, `type="smallBold"`, untouched at 14).
-  statText: {
+  statLabel: {
     opacity: 0.7,
     fontSize: 12,
     lineHeight: 17,
   },
-  backgroundStatText: {
-    opacity: 0.5,
+  // Tabular figures so the digits themselves line up row to row, not just
+  // the value's left edge — "937.4 MB" and "33.3 GB" would otherwise jitter
+  // against each other under a proportional-width font.
+  statValue: {
+    opacity: 0.7,
     fontSize: 12,
     lineHeight: 17,
+    fontVariant: ['tabular-nums'],
+  },
+  backgroundStatText: {
+    opacity: 0.5,
   },
 });

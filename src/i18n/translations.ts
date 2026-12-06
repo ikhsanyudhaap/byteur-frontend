@@ -25,6 +25,8 @@ export const translations = {
         'ByteUR reads how much mobile data and Wi-Fi each app uses, entirely on your device, so you can quickly spot anything acting unusual. Nothing is ever sent anywhere — grant Usage Access to start monitoring.',
       enableButton: 'Enable Usage Access',
       viewAppUsage: 'View App Usage',
+      dailyAveragePrefix: 'Average over the last ',
+      dailyAverageSuffix: ' days',
     },
     history: {
       title: 'History',
@@ -168,6 +170,8 @@ export const translations = {
         'ByteUR membaca seberapa banyak data seluler dan Wi-Fi yang digunakan setiap aplikasi, sepenuhnya di perangkat Anda, agar Anda bisa cepat melihat jika ada yang tidak biasa. Tidak ada data yang pernah dikirim ke mana pun — aktifkan Akses Penggunaan untuk mulai memantau.',
       enableButton: 'Aktifkan Akses Penggunaan',
       viewAppUsage: 'Lihat Penggunaan Aplikasi',
+      dailyAveragePrefix: 'Rata-rata selama ',
+      dailyAverageSuffix: ' hari terakhir',
     },
     history: {
       title: 'Riwayat',
