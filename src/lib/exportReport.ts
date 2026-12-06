@@ -140,7 +140,7 @@ export function buildUsageReportHtml(rows: PerAppRow[], t: (key: string) => stri
     .cards{display:flex;gap:10px;margin-bottom:16px;} .card{flex:1;border:1px solid ${BORDER};border-radius:12px;padding:10px 12px;}
     .card .l{font-size:10px;color:${TEXT_SECONDARY};text-transform:uppercase;letter-spacing:.5px;} .card .v{font-size:16px;font-weight:700;margin-top:3px;}
     table{width:100%;border-collapse:collapse;font-size:10px;} th{text-align:left;background:${SURFACE_TINT};padding:6px 7px;border-bottom:2px solid ${BORDER};}
-    td{padding:6px 7px;border-bottom:1px solid ${BORDER};} td.num{text-align:right;font-weight:600;} td.muted{color:${TEXT_SECONDARY};}
+    td{padding:6px 7px;border-bottom:1px solid ${BORDER};} td.num{text-align:right;font-weight:600;white-space:nowrap;} td.muted{color:${TEXT_SECONDARY};}
     .foot{margin-top:12px;color:${TEXT_SECONDARY};font-size:10px;}
     </style></head><body>
     <h1>${htmlEscape(t('perApp.exportReport'))}</h1><div class="sub">ByteUR</div>
