@@ -151,8 +151,17 @@ function FloatingTabBar({ state, emitter, navigateToTab }: any) {
 }
 
 export default function AppTabs() {
+  const { colors } = useAppTheme();
   return (
-    <Tabs tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      // Each tab is backed by its own native screen (react-native-screens),
+      // created lazily on first visit. Without an explicit background here,
+      // that brand-new screen briefly shows through to the plain window
+      // behind it before its own content paints — a one-frame black flash
+      // on a tab's *first* visit only, since on every later visit the
+      // screen (and its background) already exists.
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="settings" />
