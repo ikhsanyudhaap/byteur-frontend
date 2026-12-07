@@ -688,9 +688,17 @@ function ExportMenu({
         style={[
           styles.exportTrigger,
           { backgroundColor: colors.backgroundElement, borderColor: colors.border },
-          disabled && styles.exportTriggerDisabled,
         ]}>
-        <Ionicons name="download-outline" size={20} color={colors.text} />
+        {/* Disabled used to dim the whole button (bg+border+icon) to 40%
+            opacity — but the card's own shell already has barely any
+            contrast against the header to begin with (~1.1:1, white-ish on
+            off-white), so the icon alone was carrying the button's visual
+            shape. Fading everything together left no visible control at
+            all, just a faint gray smudge. Dimming only the icon color (to
+            the same muted token used for secondary/inactive content
+            elsewhere, e.g. the "New" badge on per-app.tsx) keeps the
+            button's shell legible while still reading as inactive. */}
+        <Ionicons name="download-outline" size={20} color={disabled ? colors.textSecondary : colors.text} />
       </PressDim>
 
       <Modal
@@ -1064,9 +1072,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  exportTriggerDisabled: {
-    opacity: 0.4,
   },
   exportHeader: {
     flexDirection: 'row',
