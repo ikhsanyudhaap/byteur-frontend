@@ -430,11 +430,6 @@ function ChoicePopup<K extends string>({
   onClose: () => void;
 }) {
   const { colors } = useAppTheme();
-  // accentColor alone is darkened for white-text-on-fill use — the active
-  // row here is a translucent tint, not a solid fill, so its text/checkmark
-  // need the surface-safe blend instead (same bug/fix as every other
-  // accentColor-as-text spot on this screen).
-  const textColor = mixTowardText(accentColor, colors.text);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={styles.popupBackdrop} onPress={onClose}>
@@ -457,11 +452,19 @@ function ChoicePopup<K extends string>({
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                style={[styles.choiceOption, active && { backgroundColor: `${textColor}26` }]}>
-                <ThemedText type="default" style={[styles.choiceOptionLabel, active && { color: textColor }]}>
+                // Solid fill + white text, same as every other "selected"
+                // indicator on this screen (the Custom chip, the month
+                // grid's selected cell) — the previous translucent
+                // self-tinted version put text and background in the same
+                // hue family, which measured well under WCAG AA contrast in
+                // dark mode.
+                style={[styles.choiceOption, active && { backgroundColor: accentColor }]}>
+                <ThemedText
+                  type="default"
+                  style={[styles.choiceOptionLabel, active && styles.filterChipLabelSelected]}>
                   {opt.label}
                 </ThemedText>
-                {active && <Ionicons name="checkmark" size={18} color={textColor} />}
+                {active && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
               </PressDim>
             );
           })}

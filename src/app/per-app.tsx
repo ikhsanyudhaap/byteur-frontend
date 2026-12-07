@@ -16,7 +16,7 @@ import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { SensitivePermission } from '@/modules/network-usage-reader';
-import { mixTowardText } from '@/utils/color';
+import { darkenForContrast, mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
 
 const PERMISSION_ICONS: Record<SensitivePermission, keyof typeof Ionicons.glyphMap> = {
@@ -79,12 +79,22 @@ function SortMenu({
   mode,
   onChange,
   accentColor,
+  fillColor,
   colors,
   t,
 }: {
   mode: SortMode;
   onChange: (mode: SortMode) => void;
   accentColor: string;
+  // Separate from accentColor: accentColor is mixed toward colors.text for
+  // use as colored-text-on-plain-surface (the trigger button's icon/border
+  // here), which has no contrast guarantee as a solid fill behind white
+  // text — measured as low as 4.05:1 in dark mode (fails WCAG AA 4.5:1)
+  // when the active row used accentColor for both. fillColor is the same
+  // solid-fill-plus-white-text convention as the Custom chip and month-grid
+  // cell on history.tsx (verified 6.99:1 worst case across every gradient
+  // variant, both themes).
+  fillColor: string;
   colors: ReturnType<typeof useAppTheme>['colors'];
   t: ReturnType<typeof useI18n>['t'];
 }) {
@@ -133,11 +143,11 @@ function SortMenu({
                     onChange(opt.key);
                     setOpen(false);
                   }}
-                  style={[styles.sortOption, active && { backgroundColor: `${accentColor}26` }]}>
-                  <ThemedText type="default" style={active && { color: accentColor }}>
+                  style={[styles.sortOption, active && { backgroundColor: fillColor }]}>
+                  <ThemedText type="default" style={active && styles.sortOptionLabelSelected}>
                     {opt.label}
                   </ThemedText>
-                  {active && <Ionicons name="checkmark" size={18} color={accentColor} />}
+                  {active && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
                 </PressDim>
               );
             })}
@@ -307,6 +317,7 @@ export default function PerAppScreen() {
   const { rows, loading } = usePerAppUsage({ date, month, from, to });
   const transitionDone = useTransitionDone();
   const accentColor = mixTowardText(gradientColors[0], colors.text);
+  const sortFillColor = darkenForContrast(gradientColors[0]);
   const flaggedBg = `${gradientColors[0]}22`;
 
   const [search, setSearch] = useState('');
@@ -374,6 +385,7 @@ export default function PerAppScreen() {
                 mode={sortMode}
                 onChange={setSortMode}
                 accentColor={accentColor}
+                fillColor={sortFillColor}
                 colors={colors}
                 t={t}
               />
@@ -521,6 +533,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: Spacing.three,
     borderRadius: Spacing.three,
+  },
+  sortOptionLabelSelected: {
+    color: '#FFFFFF',
   },
   separator: {
     height: Spacing.three,
