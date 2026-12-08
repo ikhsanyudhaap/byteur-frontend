@@ -155,13 +155,27 @@ export default function AppTabs() {
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
-      // Each tab is backed by its own native screen (react-native-screens),
-      // created lazily on first visit. Without an explicit background here,
-      // that brand-new screen briefly shows through to the plain window
-      // behind it before its own content paints — a one-frame black flash
-      // on a tab's *first* visit only, since on every later visit the
-      // screen (and its background) already exists.
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+      // Each tab is backed by its own native screen (react-native-screens).
+      // By default it's created lazily on first visit, which has two
+      // separate costs: the brand-new screen briefly shows through to the
+      // plain window behind it before its own content paints (fixed below
+      // via sceneStyle's explicit background), AND — a distinct bug still
+      // visible after that fix — the screen's whole component tree (every
+      // hook's initial render, every conditional branch, the first Yoga
+      // layout pass) has to run from scratch on that same first visit,
+      // which is real JS+layout work that costs a visible blank frame of
+      // its own: no background mismatch, just nothing painted yet. `lazy:
+      // false` pre-mounts all three tabs (still off-screen, still behind
+      // Home) the moment AppTabs itself mounts, so that construction cost
+      // is paid once at launch instead of on the user's first tap — each
+      // screen's own data-fetching (e.g. History's useFocusEffect) still
+      // only runs once actually focused, so this doesn't fetch anything
+      // early, just pre-builds the static UI tree.
+      screenOptions={{
+        headerShown: false,
+        lazy: false,
+        sceneStyle: { backgroundColor: colors.background },
+      }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="settings" />
