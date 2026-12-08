@@ -171,6 +171,19 @@ export default function AppTabs() {
       // screen's own data-fetching (e.g. History's useFocusEffect) still
       // only runs once actually focused, so this doesn't fetch anything
       // early, just pre-builds the static UI tree.
+      //
+      // `lazy: false` only pre-builds the React tree, though — it doesn't
+      // stop react-native-screens from detaching every inactive tab's
+      // native view (its default for this navigator on every platform we
+      // ship). The first time a detached screen is actually switched to,
+      // its native view has to be attached and laid out from scratch, a
+      // one-time native-thread cost `lazy: false` never touched — visible
+      // as a brief blank/garbled frame (tab bar icons included) on the
+      // very first Home→History or Home→Settings switch after a cold
+      // start, never again after that. All three tabs are cheap enough to
+      // keep attached permanently, so disable the detach entirely instead
+      // of paying that one-time cost on the user's first tap.
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         lazy: false,
