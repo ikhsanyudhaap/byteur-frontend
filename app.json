@@ -127,7 +127,8 @@
       ],
       "./plugins/withQuickActionIconKeep",
       "expo-background-task",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
