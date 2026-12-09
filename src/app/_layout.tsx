@@ -16,8 +16,9 @@ import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemeProvider, useAppTheme } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/i18n/I18nContext';
@@ -54,19 +55,53 @@ if (Platform.OS !== 'web') {
 }
 
 SplashScreen.preventAutoHideAsync();
-// Previously a JS-rendered gradient cover (`StackFadeIn`) faded in over the
-// native splash after content mounted, meant to extend the native splash
-// into a full-bleed brand gradient — Android's native SplashScreen API is
-// icon-on-flat-background only (confirmed by reading expo-splash-screen's
-// own Android plugin source, and via a real `expo prebuild`: a
-// `resizeMode: "cover"` attempt still got shrunk into a small centered icon
-// square), so a true full-bleed gradient can only ever be drawn in JS, not
-// natively. But the two layers never fully read as one continuous splash —
-// even color/size-matched, the native-to-JS handoff still looked like two
-// splashes to the user. Reverted: the native splash (flat `backgroundColor`
-// + small icon, both in app.json) is now the only splash, and
-// `SplashScreen.hideAsync()` below lets its own default ~400ms fade play,
-// instead of forcing an instant cut for a JS cover to pick up after.
+// A JS-rendered gradient+logo cover (`StackFadeIn`) was tried here before,
+// meant to extend the native splash into a full-bleed brand gradient — but
+// it rendered a second copy of the logo/wordmark on top of the native
+// splash's own icon, which read as "two splashes" flashing in sequence
+// (most visible on a shortcut/widget-triggered cold start landing on a
+// busy screen, not Home). Dropped entirely at the time, back to just the
+// native splash with its own default ~400ms exit fade.
+//
+// `duration: 0` here (matching CalcEI's `app/_layout.tsx` pattern) skips
+// that native exit fade instead — the native splash's icon+wordmark image
+// disappears in one frame, with nothing visible fading. `StackFadeIn`
+// below is NOT a repeat of the old gradient+logo cover: it's a flat,
+// logo-free color panel, pre-set to `SPLASH_BACKGROUND_COLOR` (must match
+// app.json's `expo-splash-screen.backgroundColor` below, or the instant
+// native cut would itself show as a color snap), which then fades to
+// transparent in JS instead. Net effect: only one rendering of the actual
+// branded image is ever on screen (the native one, cut instantly, never
+// mid-fade), and the user only ever sees a plain color fade into content —
+// same total transition length as before, just nothing left to "ghost."
+SplashScreen.setOptions({ duration: 0 });
+
+const SPLASH_BACKGROUND_COLOR = '#363C74';
+
+function StackFadeIn({ fadeIn, coverColor, children }: { fadeIn: boolean; coverColor: string; children: ReactNode }) {
+  const [coverVisible, setCoverVisible] = useState(fadeIn);
+  // useState's lazy initializer, not useRef — ByteUR has `reactCompiler: true` (CalcEI, where
+  // this pattern was ported from, doesn't), and the compiler rejects reading `ref.current`
+  // during render. A one-time `useState` value is referentially stable the same way a ref
+  // would be, without that restriction.
+  const [opacity] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (fadeIn) {
+      Animated.timing(opacity, { toValue: 0, duration: 400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setCoverVisible(false);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <View style={{ flex: 1 }}>
+      {children}
+      {coverVisible && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: coverColor, opacity }]} />
+      )}
+    </View>
+  );
+}
 
 // Android home-screen shortcut menu (long-press the app icon): "History" / "Settings".
 // Re-registered whenever the in-app language changes, so labels stay in sync — no role/auth
@@ -101,6 +136,7 @@ function RootStack() {
   const { scheme } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <StackFadeIn fadeIn coverColor={SPLASH_BACKGROUND_COLOR}>
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
         {/* 'transparentModal' (Android-only app, so no iOS card/transparentModal split
@@ -119,6 +155,7 @@ function RootStack() {
             either exit animation, matching CalcEI's MODAL constant's proven Android value. */}
         <Stack.Screen name="per-app" options={{ presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } }} />
       </Stack>
+      </StackFadeIn>
     </RouterThemeProvider>
   );
 }
