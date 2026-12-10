@@ -867,7 +867,7 @@ export default function HistoryScreen() {
           />
         </View>
 
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {!hasAccess ? (
             <ThemedView
               type="backgroundElement"

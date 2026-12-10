@@ -289,7 +289,8 @@ export default function SettingsScreen() {
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
-          keyboardDismissMode="on-drag">
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}>
           <ThemedText type="smallBold" style={styles.groupLabel}>
             {t('settings.appearance')}
           </ThemedText>

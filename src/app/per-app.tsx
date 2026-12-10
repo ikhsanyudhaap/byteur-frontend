@@ -395,6 +395,7 @@ export default function PerAppScreen() {
               data={visibleRows}
               keyExtractor={(app) => app.packageName}
               keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => (
                 <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} colors={colors} />
