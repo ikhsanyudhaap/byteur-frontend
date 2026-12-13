@@ -7,6 +7,7 @@ export const translations = {
       exitAppTitle: 'Exit App?',
       exitAppBody: 'Are you sure you want to exit ByteUR?',
       exit: 'Exit',
+      clearSearch: 'Clear search',
     },
     tabs: {
       home: 'Home',
@@ -152,6 +153,7 @@ export const translations = {
       exitAppTitle: 'Keluar Aplikasi?',
       exitAppBody: 'Apakah Anda yakin ingin keluar dari ByteUR?',
       exit: 'Keluar',
+      clearSearch: 'Hapus pencarian',
     },
     tabs: {
       home: 'Beranda',
