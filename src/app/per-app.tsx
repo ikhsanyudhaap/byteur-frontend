@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
@@ -181,11 +182,13 @@ const AppRow = memo(function AppRow({
   accentColor,
   flaggedBg,
   colors,
+  suppressRowAnim,
 }: {
   app: PerAppRow;
   accentColor: string;
   flaggedBg: string;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  suppressRowAnim: boolean;
 }) {
   const { t } = useI18n();
   const badgeText = flagBadgeText(app.flag, t);
@@ -210,6 +213,10 @@ const AppRow = memo(function AppRow({
     .filter(Boolean)
     .join(', ');
   return (
+    <Animated.View
+      layout={suppressRowAnim ? undefined : LinearTransition.duration(150)}
+      entering={suppressRowAnim ? undefined : FadeIn.duration(150)}
+      exiting={suppressRowAnim ? undefined : FadeOut.duration(150)}>
     <PressDim
       onPress={() => {
         Haptics.selectionAsync();
@@ -301,6 +308,7 @@ const AppRow = memo(function AppRow({
         </View>
       </View>
     </PressDim>
+    </Animated.View>
   );
 });
 
@@ -325,6 +333,14 @@ export default function PerAppScreen() {
   // filtering below waits for typing to pause.
   const debouncedSearch = useDebouncedValue(search, 300);
   const [sortMode, setSortMode] = useState<SortMode>('usage-desc');
+  // Tracks what most recently changed the list, so only the search box's own
+  // debounced filter animates rows in/out — a sort-mode resort shouldn't. No
+  // ref + reset-effect here (CalcEI's `suppressRowLayoutRef`/CuanDesk's
+  // `suppressRowAnimRef` pattern): this codebase's lint rules forbid both
+  // reading a ref during render and calling setState synchronously inside an
+  // effect (React Compiler rules). Plain derived state instead — whichever
+  // setter ran most recently is simply the current cause, no reset needed.
+  const [lastListChangeCause, setLastListChangeCause] = useState<'search' | 'sort'>('search');
   const visibleRows = useMemo(() => {
     const query = debouncedSearch.trim().toLowerCase();
     const filtered = query
@@ -373,7 +389,7 @@ export default function PerAppScreen() {
                 <Ionicons name="search" size={16} color={colors.textSecondary} />
                 <TextInput
                   value={search}
-                  onChangeText={setSearch}
+                  onChangeText={(v) => { setLastListChangeCause('search'); setSearch(v); }}
                   placeholder={t('perApp.searchPlaceholder')}
                   placeholderTextColor={colors.textSecondary}
                   autoCorrect={false}
@@ -383,7 +399,7 @@ export default function PerAppScreen() {
               </View>
               <SortMenu
                 mode={sortMode}
-                onChange={setSortMode}
+                onChange={(m) => { setLastListChangeCause('sort'); setSortMode(m); }}
                 accentColor={accentColor}
                 fillColor={sortFillColor}
                 colors={colors}
@@ -398,7 +414,13 @@ export default function PerAppScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContent}
               renderItem={({ item }) => (
-                <AppRow app={item} accentColor={accentColor} flaggedBg={flaggedBg} colors={colors} />
+                <AppRow
+                  app={item}
+                  accentColor={accentColor}
+                  flaggedBg={flaggedBg}
+                  colors={colors}
+                  suppressRowAnim={lastListChangeCause === 'sort'}
+                />
               )}
               ItemSeparatorComponent={() => <View style={styles.separator} />}
               ListEmptyComponent={
