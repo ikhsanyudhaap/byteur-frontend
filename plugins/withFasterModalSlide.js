@@ -1,5 +1,8 @@
 // Expo config plugin: makes the slide-from-right screen transition open and close faster on
-// Android.
+// Android, and gives `animation: 'default'` a small shift + cross-fade shape instead of react-
+// native-screens' stock scale+fade — the house standard for a screen that should read as genuine
+// two-screen motion (per-app.tsx, matching CalcEI's MODAL; see that app's mobile-ui-checklist.md
+// "Known gotchas" entry for the full rationale).
 //
 // react-native-screens plays every `animation: "slide_from_right"` transition using the system's
 // "medium animation time" (400 ms, stock Android, scaled by the user's animator-duration
@@ -32,6 +35,12 @@
 // screen underneath" effect. It doesn't, and ByteUR has no slide_from_bottom/fade transition
 // anywhere in the app to begin with, so it stays dropped here as genuinely dead weight, not
 // trimmed scope.
+// rns_default_enter_in/out, rns_default_exit_in/out — the small-shift (±20%) + cross-fade shape
+// for animation: 'default' (per-app.tsx, 'card' presentation). The pop/close side
+// (rns_default_exit_out) needs android:zAdjustment="top", copied from react-native-screens' own
+// stock file for this exact animation name — without it, the reappearing screen draws over the
+// closing one during the pop, and the two screens' content visibly washes out at the midpoint
+// instead of cross-fading cleanly (confirmed root cause on CalcEI's own identical trial).
 // Takes effect in native builds (the EAS APK); Expo Go's native code is fixed, so it keeps the
 // stock speed.
 const { withDangerousMod } = require("expo/config-plugins");
@@ -58,6 +67,30 @@ const FILES = {
     HEADER +
     `<translate xmlns:android="http://schemas.android.com/apk/res/android"\n` +
     `    android:fromXDelta="-100%"\n    android:toXDelta="0%"\n    android:duration="${DURATION_MS}" />\n`,
+  "rns_default_enter_in.xml":
+    HEADER +
+    `<set xmlns:android="http://schemas.android.com/apk/res/android">\n` +
+    `    <translate android:fromXDelta="20%" android:toXDelta="0%" android:duration="${DURATION_MS}" />\n` +
+    `    <alpha android:fromAlpha="0.0" android:toAlpha="1.0" android:duration="${DURATION_MS}" />\n` +
+    `</set>\n`,
+  "rns_default_enter_out.xml":
+    HEADER +
+    `<set xmlns:android="http://schemas.android.com/apk/res/android">\n` +
+    `    <translate android:fromXDelta="0%" android:toXDelta="-20%" android:duration="${DURATION_MS}" />\n` +
+    `    <alpha android:fromAlpha="1.0" android:toAlpha="0.0" android:duration="${DURATION_MS}" />\n` +
+    `</set>\n`,
+  "rns_default_exit_in.xml":
+    HEADER +
+    `<set xmlns:android="http://schemas.android.com/apk/res/android">\n` +
+    `    <translate android:fromXDelta="-20%" android:toXDelta="0%" android:duration="${DURATION_MS}" />\n` +
+    `    <alpha android:fromAlpha="0.0" android:toAlpha="1.0" android:duration="${DURATION_MS}" />\n` +
+    `</set>\n`,
+  "rns_default_exit_out.xml":
+    HEADER +
+    `<set xmlns:android="http://schemas.android.com/apk/res/android" android:zAdjustment="top">\n` +
+    `    <translate android:fromXDelta="0%" android:toXDelta="20%" android:duration="${DURATION_MS}" />\n` +
+    `    <alpha android:fromAlpha="1.0" android:toAlpha="0.0" android:duration="${DURATION_MS}" />\n` +
+    `</set>\n`,
 };
 
 module.exports = function withFasterModalSlide(config) {

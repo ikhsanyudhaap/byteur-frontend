@@ -139,21 +139,19 @@ function RootStack() {
       <StackFadeIn fadeIn coverColor={SPLASH_BACKGROUND_COLOR}>
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
-        {/* 'transparentModal' (Android-only app, so no iOS card/transparentModal split
-            needed like CalcEI's) — react-native-screens' plain 'card' push animates BOTH
-            screens: the entering one via the overridden, sped-up rns_slide_in_from_right,
-            but the outgoing one via rns_slide_out_to_left, which withFasterModalSlide.js
-            never overrides (confirmed in react-native-screens' own FragmentTransactionKt —
-            SLIDE_FROM_RIGHT's exit pairs with rns_slide_out_to_left/rns_slide_in_from_left,
-            not rns_no_animation_medium as the plugin's own comment assumed; that file is
-            only ever used for SLIDE_FROM_BOTTOM). That left the underlying screen visibly
-            sliding at the native stock 400ms while the new screen slid in at 250ms — a real
-            duration mismatch, not just a missed speed-up, and why Home/History looked like
-            they kept moving under App Usage instead of staying put the way every CalcEI
-            secondary screen does. 'transparentModal' sidesteps the whole gap: the screen
-            underneath isn't part of the closing FragmentTransaction at all, so it never runs
-            either exit animation, matching CalcEI's MODAL constant's proven Android value. */}
-        <Stack.Screen name="per-app" options={{ presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } }} />
+        {/* 'card' + animation: 'default' — the house "shared axis X" cross-fade (small shift +
+            alpha fade on both screens), matching CalcEI's MODAL constant. 'card' is required so
+            the screen underneath genuinely participates in the animation (confirmed in
+            react-native-screens' ScreenStack.kt — a 'transparentModal' screen's push never
+            adds/removes the screen beneath it, so it would run zero enter/exit animation there).
+            'default' reuses withFasterModalSlide.js's rns_default_enter/exit overrides, kept at
+            the same duration as this file's own rns_slide_* pair so nothing mismatches the way
+            an earlier plain-'card'+slide_from_right attempt did here (see git history/
+            mobile-ui-checklist.md's matching gotcha) — that mismatch was specific to
+            slide_from_right's own _left/_right file pairing, not a reason to avoid 'card'
+            outright; animation: 'default' sidesteps it entirely by using its own dedicated,
+            fully-overridden file set instead. */}
+        <Stack.Screen name="per-app" options={{ presentation: 'card', animation: 'default', contentStyle: { backgroundColor: 'transparent' } }} />
       </Stack>
       </StackFadeIn>
     </RouterThemeProvider>
