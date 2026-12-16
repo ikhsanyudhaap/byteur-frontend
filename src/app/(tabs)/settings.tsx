@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { LogoMark } from '@/components/logo-mark';
 import { PressDim } from '@/components/press-dim';
@@ -22,7 +23,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useDataLimitsSettings } from '@/hooks/useDataLimitsSettings';
 import { CYCLE_START_DAY_MAX, CYCLE_START_DAY_MIN } from '@/lib/billingCycle';
 import { useI18n } from '@/i18n/I18nContext';
-import { darkenForContrast, mixTowardText } from '@/utils/color';
+import { checkColorOnGradient, darkenForContrast, mixTowardText } from '@/utils/color';
 
 // Decimal, matching formatBytes' own 1000-based convention.
 const GB_BYTES = 1_000_000_000;
@@ -114,6 +115,27 @@ function SectionCard({
   );
 }
 
+// Same glyph, size and stroke as Mumet's selected Theme Color swatch, so the
+// active option reads the same way across both apps. Decorative: the swatch's
+// own radio role + selected state already tell a screen reader it's chosen.
+function CheckIcon({ color }: { color: string }) {
+  return (
+    <Svg
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants">
+      <Path d="M20 6 9 17l-5-5" />
+    </Svg>
+  );
+}
+
 function GradientSwatch({
   variantKey,
   label,
@@ -149,8 +171,9 @@ function GradientSwatch({
           colors={GradientVariants[variantKey].colors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.swatch}
-        />
+          style={styles.swatch}>
+          {selected && <CheckIcon color={checkColorOnGradient(GradientVariants[variantKey].colors)} />}
+        </LinearGradient>
       </View>
       <ThemedText type="small" style={styles.swatchLabel}>
         {label}
@@ -568,6 +591,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   swatchLabel: {
     textAlign: 'center',

@@ -35,3 +35,46 @@ export function mixTowardText(hex: string, textColor: string, amount = 0.45): st
   const bl = mixChannel(parseInt(a.slice(4, 6), 16), parseInt(b.slice(4, 6), 16));
   return `#${toHex(r)}${toHex(g)}${toHex(bl)}`;
 }
+
+// WCAG relative luminance of a #RRGGBB color.
+function relativeLuminance(hex: string): number {
+  const value = hex.replace('#', '');
+  const channel = (offset: number) => {
+    const c = parseInt(value.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+// WCAG contrast ratio between two #RRGGBB colors (1 to 21).
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const x = a.replace('#', '');
+  const y = b.replace('#', '');
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  const ch = (o: number) =>
+    toHex(Math.round(parseInt(x.slice(o, o + 2), 16) * (1 - t) + parseInt(y.slice(o, o + 2), 16) * t));
+  return `#${ch(0)}${ch(2)}${ch(4)}`;
+}
+
+export const CHECK_ON_GRADIENT_LIGHT = '#FFFFFF';
+export const CHECK_ON_GRADIENT_DARK = '#111827';
+
+// Picks the checkmark color for a selected gradient swatch. The swatch shows
+// the true, undarkened gradient (it's a picker), so a fixed white check has
+// no contrast guarantee: measured, white drops to ~2.1:1 on Ocean and Mint.
+// Instead, sample the diagonal gradient across the middle band the check
+// covers (35-65%) and take whichever of white/dark keeps the higher worst-case
+// ratio. Every current variant clears 3:1 (WCAG non-text graphics) this way.
+export function checkColorOnGradient(colors: readonly [string, string, ...string[]]): string {
+  const [start, end] = [colors[0], colors[colors.length - 1]];
+  const samples = [0.35, 0.5, 0.65].map((t) => mixHex(start, end, t));
+  const worst = (fg: string) => Math.min(...samples.map((s) => contrastRatio(fg, s)));
+  return worst(CHECK_ON_GRADIENT_LIGHT) >= worst(CHECK_ON_GRADIENT_DARK)
+    ? CHECK_ON_GRADIENT_LIGHT
+    : CHECK_ON_GRADIENT_DARK;
+}
