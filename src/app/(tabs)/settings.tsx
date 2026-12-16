@@ -327,7 +327,7 @@ export default function SettingsScreen() {
                 <GradientSwatch
                   key={key}
                   variantKey={key}
-                  label={GradientVariants[key].label}
+                  label={t(`settings.gradientNames.${key}`)}
                   selected={gradientVariant === key}
                   onPress={() => setGradientVariant(key)}
                   lastInRow={(index + 1) % 4 === 0}
