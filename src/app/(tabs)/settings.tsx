@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import {
   BottomTabInset,
   CardShadow,
+  Colors,
   type GradientVariantKey,
   GradientVariants,
   MaxContentWidth,
@@ -23,7 +24,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useDataLimitsSettings } from '@/hooks/useDataLimitsSettings';
 import { CYCLE_START_DAY_MAX, CYCLE_START_DAY_MIN } from '@/lib/billingCycle';
 import { useI18n } from '@/i18n/I18nContext';
-import { checkColorOnGradient, darkenForContrast, mixTowardText } from '@/utils/color';
+import { darkenForContrast, mixTowardText } from '@/utils/color';
 
 // Decimal, matching formatBytes' own 1000-based convention.
 const GB_BYTES = 1_000_000_000;
@@ -149,7 +150,11 @@ function GradientSwatch({
   onPress: () => void;
   lastInRow: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, scheme } = useAppTheme();
+  // One check color per color scheme, not per gradient, so every swatch
+  // looks the same when selected: white check + dark ring in light mode,
+  // near-black check + light ring in dark mode (ring is colors.text).
+  const checkColor = scheme === 'dark' ? Colors.dark.background : Colors.light.backgroundElement;
   const handlePress = () => {
     Haptics.selectionAsync();
     onPress();
@@ -172,7 +177,7 @@ function GradientSwatch({
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.swatch}>
-          {selected && <CheckIcon color={checkColorOnGradient(GradientVariants[variantKey].colors)} />}
+          {selected && <CheckIcon color={checkColor} />}
         </LinearGradient>
       </View>
       <ThemedText type="small" style={styles.swatchLabel}>
