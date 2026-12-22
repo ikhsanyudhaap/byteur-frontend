@@ -267,6 +267,7 @@ sub-structure in the source — the real section is one flat list):
 - Extract a FlashList/FlatList row into a real `React.memo`'d component (and wrap every object/callback prop it receives in `useMemo`/`useCallback`) before relying on a "reuse previous object reference" optimization in the data-loading code — the optimization does nothing if the row JSX is still built inline inside `renderItem`; split any live-ticking relative-time value into its own self-ticking child so memoizing the row doesn't freeze it.
 - Standardize the gap above AND below a header divider explicitly across every screen, rather than trusting whatever margin a first content element already has for its own unrelated purpose — override the margin only on that one first-rendered instance to avoid also shrinking the spacing between every other item sharing that style.
 - Set `showsVerticalScrollIndicator={false}` (and the horizontal equivalent) on every ScrollView/FlatList/SectionList app-wide by default, including inside shared modals/sheets — the default scrollbar thumb's low contrast blends into a light background but reads as a bright, seemingly dark-mode-only bug against a dark one.
+- Trim/scrub player: throttle seeks while dragging and seek exactly on release, pause when the screen loses focus, and fit a default End time to the clip's real length once it loads.
 - Add `keyboardDismissMode`/`keyboardShouldPersistTaps` to every scroll container with a text input as a day-one convention on a new app — it's cheap to apply while writing a screen and easy to simply never port into an entire new app otherwise.
 
 ## A. Visual design & consistency
@@ -945,7 +946,9 @@ distinct:
       `useEffect` — a tab navigator keeps every tab's screen mounted when
       switching tabs, so a plain-effect listener registered once would
       keep firing even while a *different* tab has focus, hijacking that
-      tab's own back-press) shows an `Alert.alert` with Cancel/Exit,
+      tab's own back-press) shows the app's themed confirm popup (see
+      `ui-foundation-checklist.md`, "Confirmation popup"; older code used
+      the native `Alert.alert`) with Cancel/Exit,
       `BackHandler.exitApp()` on confirm, haptics on each of the three
       interactions (open the prompt, Cancel, Exit). Only attach it to the
       actual root screen(s) — attaching it anywhere else either does
@@ -3518,6 +3521,57 @@ distinct:
   anything architecture-sensitive needs a real ARM Android phone over USB (`adb -s <serial>`,
   `npx expo run:android --device <serial>`), not an emulator — don't suggest building an ARM64
   AVD on this kind of host again; go straight to proposing real-device testing instead.
+
+- **A selected item in a swatch/color grid (theme pickers, gradient pickers, color
+  pickers) needs a visible selection indicator — a checkmark overlay, not just a
+  border or scale change, since those read weakly on a small colored tile.** When
+  the indicator sits on a varying background (a different gradient/color per
+  swatch), default to **one indicator color per color scheme** (e.g. white check +
+  dark ring in light mode, near-black check + light ring in dark mode, same on
+  every swatch) rather than computing per-item contrast. Confirmed on ByteUR
+  (2026-12-16): the first version computed a WCAG contrast ratio per gradient
+  (sampling the gradient's middle band, picking white vs. dark per swatch) to
+  guarantee 3:1 — real code, real tests, and it worked, but it was real
+  complexity (a `contrastRatio`/`checkColorOnGradient` utility plus its own test
+  file) for a problem the simple scheme-based version solved just as well once
+  actually looked at on-device. Reverted to the single-color-per-scheme version in
+  a follow-up commit, deleting the contrast utility and its tests since nothing
+  else used them. **Fix:** start with the simple scheme-based indicator color;
+  only reach for per-item contrast math if the simple version visibly fails on a
+  specific swatch (check on-device, don't assume it needs the complex version
+  before measuring). **The deciding factor is the swatch background, not the
+  app (user-confirmed, 2026-12-17):**
+  - **Gradient swatch** (ByteUR's theme gradients) → flat/scheme-based check,
+    no tonal ring. A gradient varies continuously across the tile, so a
+    per-item tonal color has nothing single to key off; one fixed check color
+    per light/dark scheme reads cleanly against any gradient.
+  - **Flat/solid-color swatch** (Mumet's named accent colors; planned for
+    Amankeun) → scheme-based check (still white/near-black, same rule as
+    ByteUR) **plus a tonal ring** keyed to that swatch's own color darkened
+    ~35%. A solid swatch has one clear color to tie the ring to, so a tonal
+    ring reads as intentional/branded there rather than arbitrary.
+  Mumet's branch took 5 commits to settle on this (first went fully tonal on
+  both check+ring via a `swatchSelectionTones` helper, then walked the check
+  back to scheme-based over 4 more commits) — don't re-derive it per app, just
+  check which kind of swatch the picker uses and apply the matching rule.
+
+- **A media trim player has a few traps beyond play/pause.** Built for Mumet
+  (2026-12-16 to 12-20, `src/components/TrimPlayer.tsx`, `expo-video` +
+  `expo-audio`; not yet confirmed on a device when written):
+  - A fixed default End ("00:15") is wrong for a 5-second clip. Fit it to the
+    real duration once the file loads, but only if the user hasn't changed it
+    or it runs past the clip.
+  - While dragging, throttle seeks (~33ms), turn on `expo-video`'s
+    `scrubbingModeOptions`, and turn it off again on release — it holds
+    playback. Always do one exact seek on release.
+  - Track "is dragging" in a ref, not state: the first move can arrive before
+    the render that follows `onSlidingStart`.
+  - Pause on screen blur, inside a try/catch, since the player may already be
+    released on unmount.
+  - Use one fixed time shape everywhere on the screen (`hh:mm:ss`, tabular
+    digits).
+  - `expo-audio` needs `expo-asset` as a peer dependency, and adding any of
+    these native modules means a new dev build, not just a JS reload.
 
 ## How to use this
 

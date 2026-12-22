@@ -92,6 +92,11 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - Apply the SAME 3-child shape across an entire family of PIN-entry screens (lock screen + every setup-wizard step), even steps with an empty bottom — for rhythm consistency, not per-step optimization.
 - A lone CTA button (not a PIN pad) needs grouping near the top plus a flex spacer below it — not the same equal-gap split used for a dense pad.
 - An empty PIN-pad placeholder cell needs its own no-background style, not a reuse of the real (filled) key style.
+- Two screens that already share the identical 3-child structural layout fix can still diverge in literal padding/inset values (e.g. one missing a `+ 24` on `paddingBottom` that the other has) — when porting this layout to a sibling screen, diff the exact numeric values too, not just the JSX shape.
+- A security-sensitive PIN pad can shuffle its 10 digit positions on a secure RNG (e.g. `expo-crypto`, Fisher-Yates) to resist shoulder-surfing — reshuffle on mount and whenever the entry is cleared externally (wrong PIN, moving to the next step), but NOT when the user backspaces to empty themselves, so correcting a typo doesn't move keys under a moving finger. Blank cell and backspace positions stay fixed.
+- When narrowing a settings picker's option list (e.g. removing a timer choice), map an old stored value that's no longer offered DOWN to the nearest value still offered, never up — an update should only ever tighten a security-relevant setting, never silently loosen it.
+- "Never" in a duration picker: `JSON.stringify(Infinity)` is `null`, so JSON-backed storage silently reads it back as "nothing saved" — store a sentinel like `-1` and handle it explicitly in the elapsed-time check.
+- Changing the DEFAULT auto-lock delay changes it for everyone who never picked one; "Immediately" also locks after a trip to the camera, gallery or share sheet — decide that on purpose.
 
 **Press feedback (scale vs dim)** — [§](#press-feedback-scale-vs-dim)
 - `PressScale` (Reanimated, 6% scale): content cards, primary CTA buttons, confirm/cancel pairs.
@@ -104,6 +109,25 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - `react-hooks/immutability` can false-positive on `SharedValue.value` with React Compiler on — a targeted disable-comment, not a blanket rule-off.
 - Don't gate a busy spinner on waiting for `PressScale`'s own release animation to finish — tried twice, reverted both times; show the spinner the instant `busy` flips.
 - DO pair a busy spinner with a "just succeeded" hold for any button whose success path navigates away.
+
+**Toggle/switch component styling** — [§](#toggleswitch-component-styling)
+- House spec, confirmed in CalcEI, now the standard every app's `ToggleSwitch` should match: 44×26 pill track, 1px border, 3px inset padding, 18px circular knob.
+- Off state needs its OWN grey track + grey knob color (a dedicated constant, e.g. `SwitchColors.trackOff`/`knobOff`) — reusing a white/card-background color for the off track makes it nearly invisible sitting on a white card. Position the knob with plain flexbox (`alignSelf: 'flex-start'`/default), not an absolute-positioned `left` offset.
+- On state: soft-accent track fill, accent-colored border, solid-accent knob, knob pinned via `alignSelf: 'flex-end'` — not a hardcoded `left` pixel offset for either knob position.
+- One shared `ToggleSwitch` component serves every toggle in the app — never restyle a one-off `Switch`/`Pressable` per screen.
+- A missing dedicated off-color is easy to miss in code review since it "looks like a switch" structurally — only shows up as a real bug on an actual card background, same class of gotcha as the `CardShadow`-needs-its-own-`backgroundColor` bug documented elsewhere in this file.
+
+**Confirmation popup (themed, app-wide)** — [§](#confirmation-popup-themed-app-wide)
+- One themed popup for every warning, discard, delete, notice and exit prompt — never the native `Alert.alert`, which ignores the app's theme.
+- Confirm button: red only for destructive actions (discard/delete/remove/sign out), the app's accent for everything else (exit, OK, save).
+- One app-wide host plus an imperative `AppAlert.alert(...)` with the same call shape as `Alert.alert`, so non-component code can ask too.
+- Every RN `Modal` that can ask something while open renders its own host inside it — iOS never shows a Modal presented from underneath an open one.
+- Keep the popup hidden while the app is locked (a Modal draws above the lock screen); ignore a second tap during the fade-out; hardware back = Cancel.
+
+**Secret/password input (show/hide eye)** — [§](#secretpassword-input-showhide-eye)
+- The icon shows the CURRENT state: open eye = text showing, slashed eye = hidden. Same rule on input boxes and read-only detail rows.
+- One shared input component; each box toggles on its own, with a haptic, `hitSlop` and a show/hide accessibility label in every language.
+- In a vault-type app, hide the text again on screen blur and when the app leaves the foreground.
 
 **Haptic feedback coverage** — [§](#haptic-feedback-coverage)
 - Audit technique: grep `onPress={` count vs `Haptics.` count per file to find real gaps fast.
@@ -853,6 +877,48 @@ before any of them actually had enough content to notice:
   different key style. Give the empty cell its own `emptyKey`-style
   variant (same size, no `backgroundColor`) whenever the real keys have a
   background fill.
+- **Two screens that already share the identical 3-child structural layout fix (see above) can
+  still diverge in literal padding/inset values, not just JSX shape.** Confirmed real bug,
+  Amankeun, 2026-12-20: `SetupPinScreen.tsx`'s biometric-setup step and `LockScreen.tsx`'s
+  biometric-unlock state both got the lone-CTA 3-child fix on the same day in 2026-12-14, but
+  `SetupPinScreen.tsx`'s `containerPadding` was `{ paddingTop: insets.top + 24, paddingBottom:
+  insets.bottom }` while `LockScreen.tsx`'s was `{ ..., paddingBottom: insets.bottom + 24 }` — one
+  missing `+ 24`. The structural shape looked identical in both files, so the bug only showed up
+  as "Skip for now" sitting flush against the screen edge on one screen while the other's
+  secondary link had a clean 24px gap, caught by the user comparing screenshots side by side. When
+  porting this (or any) layout to a sibling screen, diff the exact numeric values, not just
+  whether the JSX tree has the same shape.
+- **A security-sensitive PIN pad can shuffle its digit positions to resist shoulder-surfing,
+  but the reshuffle timing matters as much as the shuffle itself.** Built for Amankeun,
+  2026-12-20 (`src/components/PinPad.tsx` + a new `src/crypto/secureShuffle.ts`): the ten digits
+  (always 3 rows of 9 plus a 10th next to the fixed blank cell and backspace) are placed in a
+  random order via a Fisher-Yates shuffle driven by `expo-crypto`'s secure random bytes (rejection
+  sampling for a uniform distribution — never `Math.random()`, and never a plain `byte % n`, which
+  skews toward low values). The layout reshuffles on first mount and whenever the PIN value is
+  cleared from the OUTSIDE (a wrong PIN rejected, moving on to the next step) — but explicitly NOT
+  when the user backspaces their own entry down to empty, which would otherwise move the keys
+  under a mid-correction finger. Implemented by comparing the incoming `value` prop against its
+  previous value on each render and tracking whether the most recent clear-to-empty came from the
+  pad's own backspace press (a `clearedByBackspace` flag set synchronously in the press handler
+  right before the backspace's `onChange` fires) — only reshuffle when that flag is false. Blank
+  cell and backspace positions never move, so there's always a fixed way to correct a mistake.
+- **When narrowing a settings option list (removing a previously-offered choice), map any already-
+  saved value that's no longer offered DOWN to the nearest value still offered — never up, and
+  never leave it unmapped.** Amankeun's Auto-Lock picker went from Immediately/1min/5min/Never to
+  Immediately/5min/15min/30min/Never, 2026-12-20 — a user who'd previously picked the now-removed
+  "1 minute" needed their stored `60_000` value to resolve to something. Rounding down maps it to
+  `0` (Immediately) rather than up to `300_000` (5 minutes): an update can only make a security-
+  relevant setting stricter than what the user chose, never quietly looser. Implemented as one
+  shared `normalizeAutoLockMs()` (`src/vault/autoLock.ts`) used by both the read path (which also
+  writes the normalized value back once, settling it) and the save path, so the mapping rule lives
+  in exactly one place rather than being re-implemented wherever the value is read.
+- **Storing "Never", and changing the default.** From porting the same picker to CalcEI
+  (2026-12-20, `src/utils/autoLock.ts`): Amankeun stores `String(Infinity)`, which `Number()`
+  reads back correctly, but CalcEI's storage helper JSON-serializes, and `JSON.stringify(Infinity)`
+  is `null`, which reads back as "nothing saved" and falls to the default. It stores `-1` instead,
+  and the elapsed-time check handles `-1` first (a plain `elapsed > -1` would lock every time).
+  That port also moved CalcEI's default from 60 seconds to Immediately, so anyone who never
+  picked a timer now unlocks after every trip out of the app, including the camera for a receipt.
 
 ## Press feedback (scale vs dim)
 
@@ -996,6 +1062,61 @@ others had an inconsistent one.
   screen is gone — confirmed as correct, not a bug, on CalcEI's Change
   Username & Password screen; don't force a minimum visible spinner
   duration just so every button shows one for cosmetic consistency.
+
+## Toggle/switch component styling
+
+House spec, taken from CalcEI's real toggle and applied to Mumet
+(2026-12-20, `src/components/edit-controls.tsx`): 44×26 pill, 1px border, 3px
+inset padding, 18px knob, one shared `ToggleSwitch` for the whole app.
+
+- **Off needs its own colors.** Mumet's old switch reused the card-background
+  white for the off track, so an off switch nearly vanished on a white card.
+  Its fix is a dedicated `SwitchColors` constant: light `#E9EDED` track /
+  `#6B7577` knob, dark `#263033` track / `#8C979A` knob.
+- **On** is a soft-accent track, an accent border and a solid-accent knob.
+- Position the knob with flexbox (`alignSelf: 'flex-end'` when on), not
+  absolute `left` offsets that must be re-tuned whenever a size changes.
+
+## Confirmation popup (themed, app-wide)
+
+Started in Mumet (`ConfirmModal`), then Amankeun, then every alert in CalcEI
+(89 call sites, `src/components/ConfirmModal.tsx`, merged 2026-12-23). Look: rounded card over a dimmed background,
+bold title, grey message, one full-width filled confirm button and a plain
+Cancel under it. The points below come from reading CalcEI's version, the
+most complete one; they had not been confirmed on a device when written.
+
+- **Imperative, not a hook per screen.** `AppAlert.alert(title, message,
+  buttons, options)` keeps `Alert.alert`'s call shape, so migrating is a
+  rename and plain utilities (an AI-consent check) can use it. It draws at
+  most two buttons: check for any three-button alert before migrating.
+- **Topmost window wins.** A Modal presented from underneath an open one
+  never appears on iOS. Put one host at the root and one inside each
+  Modal-based sheet/popup that can ask something; only the most recently
+  mounted host draws.
+- **iOS needs a gap between two Modals.** Opening one while another is still
+  animating away can silently never show, so a request right after a close
+  waits (~400ms in CalcEI). Android doesn't need it.
+- **The lock screen.** A Modal opens in its own window, above an
+  overlay-style lock screen. Without a guard, a Discard or Delete could be
+  pressed while the app is locked. Hide the popup while locked; the exit
+  prompt is the one deliberate exception.
+- **Close first, then run the handler**, so a handler that asks again isn't
+  closed by its own popup, and ignore taps once closed so Delete can't run
+  twice during the fade-out.
+
+## Secret/password input (show/hide eye)
+
+CalcEI's password box, ported to Amankeun as one `SecretInput` (2026-12-20)
+for backup passphrases and an item's secret fields.
+
+- **Icon = current state, not the action**: open eye while the text is
+  showing, slashed eye while hidden. Amankeun's detail screen had it the
+  other way round from CalcEI until this port; use one rule across the app.
+- Eye inside the box at the right end, no background, 18px, secondary text
+  color, `hitSlop` 10, light haptic, its own show/hide accessibility labels.
+- Set `autoCapitalize="none"` and `autoCorrect={false}`.
+- **Vault-type apps**: hide again on screen blur and on AppState
+  `inactive`/`background`, because auto-lock can be set to Never.
 
 ## Haptic feedback coverage
 
