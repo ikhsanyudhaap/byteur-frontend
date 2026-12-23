@@ -1,22 +1,23 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { HISTORY_REPAIRED_KEY } from '@/constants/storageKeys';
 import {
   formatDate,
   getAvailableDates,
   getDayTotals,
   getLastRecordedDate,
+  parseDate,
   startOfLocalDay,
   upsertDayTotals,
 } from '@/lib/historyDb';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { NetworkUsageTotals } from '@/modules/network-usage-reader';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-// First-ever run has no "last recorded date" to anchor from — 7 days is
-// enough for the day picker to be useful without pulling an arbitrarily
-// large chunk of history on first launch. Also caps how far a long-absent
+// How far back a first-ever run (no "last recorded date" to anchor from) or
+// the one-time repair reads. Also caps how far a long-absent
 // reopen backfills, so a user returning after months doesn't trigger
 // hundreds of sequential native queries (Android's own retention window
 // would return zeros past it anyway — this bound is about query cost on
@@ -45,6 +46,11 @@ export function useUsageHistory() {
   // of the screen's life after that first resolve — later refocuses only
   // refresh already-known data, so there's nothing to gate.
   const [isLoading, setIsLoading] = useState(true);
+  // Bumped after every focus has written fresh rows, so anything else read
+  // from `daily_usage` (month/range totals, the trend) knows to re-read it.
+  // `availableDates.length` can't do that job: it stays the same when only
+  // today's row changed.
+  const [dataVersion, setDataVersion] = useState(0);
   // The focus-effect below is memoized on [db, loadDay] only, so its
   // closure never gets recreated when selectedDate changes — reading the
   // state variable directly there would always see whatever it was at
@@ -77,31 +83,32 @@ export function useUsageHistory() {
         }
 
         const lastRecorded = await getLastRecordedDate(db);
+        const repaired = (await AsyncStorage.getItem(HISTORY_REPAIRED_KEY)) !== null;
+        if (cancelled) return;
         const today = new Date();
-        const yesterday = new Date(today.getTime() - DAY_MS);
+        const todayStart = startOfLocalDay(today);
+        const nextDay = (date: Date, days = 1) =>
+          new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
-        let cursor: Date;
-        if (lastRecorded) {
-          const [y, m, d] = lastRecorded.split('-').map(Number);
-          cursor = new Date(y, m - 1, d + 1);
-        } else {
-          cursor = new Date(today.getTime() - MAX_BACKFILL_DAYS * DAY_MS);
-        }
+        // Starts at the last recorded day itself, not the day after: that row
+        // was written while the day was still running, so it holds only what
+        // had been used by then and has to be read again now it's over.
+        let cursor = nextDay(today, -MAX_BACKFILL_DAYS);
+        if (repaired && lastRecorded && parseDate(lastRecorded) > cursor) cursor = parseDate(lastRecorded);
 
-        let daysQueried = 0;
-        while (cursor.getTime() <= yesterday.getTime() && daysQueried < MAX_BACKFILL_DAYS) {
+        while (cursor.getTime() < todayStart) {
           const dateStr = formatDate(cursor);
-          const startMillis = startOfLocalDay(cursor);
-          const endMillis = startMillis + DAY_MS;
+          const startMillis = cursor.getTime();
+          const endMillis = nextDay(cursor).getTime();
           // Deliberately sequential, not Promise.all'd — each day's
           // backfill must complete before the next, to keep upserts in
           // order and avoid firing dozens of concurrent native queries.
           const totals = await NetworkUsageReader.getTotalsForRange(startMillis, endMillis);
           if (cancelled) return;
           await upsertDayTotals(db, dateStr, totals);
-          cursor = new Date(cursor.getTime() + DAY_MS);
-          daysQueried += 1;
+          cursor = nextDay(cursor);
         }
+        if (!repaired) await AsyncStorage.setItem(HISTORY_REPAIRED_KEY, '1');
 
         if (cancelled) return;
         // Backfill above only ever reaches up to yesterday — today's row
@@ -117,6 +124,7 @@ export function useUsageHistory() {
         const dates = await getAvailableDates(db);
         if (cancelled) return;
         setAvailableDates(dates);
+        setDataVersion((v) => v + 1);
 
         const current = selectedDateRef.current;
         const nextSelected = current && dates.includes(current) ? current : dates[0];
@@ -148,5 +156,5 @@ export function useUsageHistory() {
     [loadDay],
   );
 
-  return { hasAccess, isLoading, availableDates, selectedDate, selectedTotals, selectDate };
+  return { hasAccess, isLoading, availableDates, dataVersion, selectedDate, selectedTotals, selectDate };
 }

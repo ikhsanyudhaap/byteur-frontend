@@ -564,7 +564,7 @@ function DateRangePopup({
           <PressDim
             onPress={() => openField(draftFrom, setDraftFrom)}
             accessibilityRole="button"
-            accessibilityLabel={t('history.from')}
+            accessibilityLabel={`${t('history.from')}, ${dayLabelWithYear(draftFrom, locale)}`}
             style={[styles.rangeField, { backgroundColor: colors.backgroundSelected, borderColor: colors.border }]}>
             <ThemedText type="small" style={{ opacity: 0.7 }}>
               {t('history.from')}
@@ -577,7 +577,7 @@ function DateRangePopup({
           <PressDim
             onPress={() => openField(draftTo, setDraftTo)}
             accessibilityRole="button"
-            accessibilityLabel={t('history.to')}
+            accessibilityLabel={`${t('history.to')}, ${dayLabelWithYear(draftTo, locale)}`}
             style={[styles.rangeField, { backgroundColor: colors.backgroundSelected, borderColor: colors.border }]}>
             <ThemedText type="small" style={{ opacity: 0.7 }}>
               {t('history.to')}
@@ -797,7 +797,7 @@ export default function HistoryScreen() {
   const { t, locale } = useI18n();
   const { colors, gradientColors } = useAppTheme();
   const { openUsageAccessSettings } = useNetworkUsage();
-  const { hasAccess, isLoading, availableDates, selectedDate, selectedTotals, selectDate } =
+  const { hasAccess, isLoading, availableDates, dataVersion, selectedDate, selectedTotals, selectDate } =
     useUsageHistory();
   // Same darkened pair Home uses for its usage-row accent stripes — kept
   // consistent across both screens rather than introducing a second
@@ -824,13 +824,13 @@ export default function HistoryScreen() {
   const [customActive, setCustomActive] = useState(false);
   const [customFrom, setCustomFrom] = useState<string | null>(null);
   const [customTo, setCustomTo] = useState<string | null>(null);
-  const { totals: monthTotals } = useMonthTotals(selectedMonth);
-  const { totals: rangeTotals } = useRangeTotals(customFrom, customTo);
+  const { totals: monthTotals } = useMonthTotals(selectedMonth, dataVersion);
+  const { totals: rangeTotals } = useRangeTotals(customFrom, customTo, dataVersion);
   const activeTotals = customActive ? rangeTotals : periodMode === 'day' ? selectedTotals : monthTotals;
   // m7: independent of the Day/Month/Custom filter above — always a fixed
   // trailing window ending today, not whatever period is currently selected.
   const [trendWindow, setTrendWindow] = useState<7 | 30>(7);
-  const { points: trendPoints } = useDeviceUsageTrend(trendWindow, availableDates.length);
+  const { points: trendPoints } = useDeviceUsageTrend(trendWindow, dataVersion);
   const trendTotalBytes = trendPoints.reduce((sum, p) => sum + p.bytes, 0);
   // Oldest month with any recorded data — bounds the month-picker popup's
   // year navigation the same way the day picker's minimumDate bounds the
@@ -966,10 +966,7 @@ export default function HistoryScreen() {
                   label={t('history.custom')}
                   selected={customActive}
                   fillColor={accentColor}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setRangePickerOpen(true);
-                  }}
+                  onPress={() => setRangePickerOpen(true)}
                 />
               </ScrollView>
 

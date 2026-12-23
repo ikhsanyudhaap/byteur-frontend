@@ -23,3 +23,7 @@ export type DigestFrequency = 'off' | 'daily' | 'weekly';
 export const DIGEST_FREQUENCY_KEY = 'byteur.digestFrequency';
 export const DEFAULT_DIGEST_FREQUENCY: DigestFrequency = 'off';
 export const LAST_DIGEST_SENT_KEY = 'byteur.lastDigestSentDate';
+
+// Set once the last 30 days have been re-read from Android: versions up to
+// 1.1.5 could store a day's total as it stood mid-day and never complete it.
+export const HISTORY_REPAIRED_KEY = 'byteur.historyRepaired';

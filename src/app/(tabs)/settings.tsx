@@ -224,7 +224,8 @@ function LimitInputRow({
       });
       return;
     }
-    const parsed = Number(trimmed);
+    // Indonesian keyboards type decimals with a comma ("5,5").
+    const parsed = Number(trimmed.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       // Malformed, not blank — e.g. a stray second decimal separator left
       // mid-edit. Revert the display back to the last real stored value

@@ -72,9 +72,9 @@ export default function HomeScreen() {
   // it down. The trailing point is always today itself (still live,
   // partial) and is dropped before averaging, never compared against a
   // full day in progress.
-  const { availableDates } = useUsageHistory();
+  const { availableDates, dataVersion } = useUsageHistory();
   const trendDays = Math.max(1, Math.min(8, availableDates.length));
-  const { points: recentTrend } = useDeviceUsageTrend(trendDays, availableDates.length);
+  const { points: recentTrend } = useDeviceUsageTrend(trendDays, dataVersion);
   const completedDays = recentTrend.slice(0, -1);
   const dailyAverageBytes =
     completedDays.length > 0

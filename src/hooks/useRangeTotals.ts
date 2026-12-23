@@ -17,8 +17,8 @@ const ZERO_TOTALS: NetworkUsageTotals = {
 // range; the effect simply skips running in that case rather than
 // setState-ing an idle result, and the idle value is derived at return
 // time instead — avoids a setState-in-effect for a state that was never
-// really "fetched."
-export function useRangeTotals(from: string | null, to: string | null) {
+// really "fetched." `refreshKey`: see useMonthTotals.
+export function useRangeTotals(from: string | null, to: string | null, refreshKey: number) {
   const db = useSQLiteContext();
   const [fetchedTotals, setFetchedTotals] = useState<NetworkUsageTotals>(ZERO_TOTALS);
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export function useRangeTotals(from: string | null, to: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [db, from, to]);
+  }, [db, from, to, refreshKey]);
 
   return { totals: active ? fetchedTotals : ZERO_TOTALS, loading: active && loading };
 }

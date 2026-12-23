@@ -15,9 +15,9 @@ import { getDeviceUsageTrend, type TrendPoint } from '@/lib/historyDb';
 // yet) and then never refetch, since `days` doesn't change on its own —
 // confirmed real on-device (the chart only populated after manually
 // tapping the 7/30-day toggle, which happens to trigger this effect's
-// `days` dependency). History passes its own `availableDates.length`,
-// which changes the moment the backfill finishes.
-export function useDeviceUsageTrend(days: number, refreshKey?: unknown) {
+// `days` dependency). Callers pass useUsageHistory's `dataVersion`, which
+// changes every time the backfill or today's row has been written.
+export function useDeviceUsageTrend(days: number, refreshKey: number) {
   const db = useSQLiteContext();
   const [points, setPoints] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);

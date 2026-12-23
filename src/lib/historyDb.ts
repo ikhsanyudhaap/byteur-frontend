@@ -212,6 +212,9 @@ export async function recordSeenApps(
   return isFirstRun ? new Set() : new Set(newPackages);
 }
 
+// A day's usage only ever grows, so a lower total is never better data: it
+// means the native query failed (it reports zeros) or Android has already
+// dropped that day. The WHERE keeps the stored row in that case.
 export async function upsertDayTotals(
   db: SQLiteDatabase,
   date: string,
@@ -224,7 +227,9 @@ export async function upsertDayTotals(
        mobile_rx_bytes = excluded.mobile_rx_bytes,
        mobile_tx_bytes = excluded.mobile_tx_bytes,
        wifi_rx_bytes = excluded.wifi_rx_bytes,
-       wifi_tx_bytes = excluded.wifi_tx_bytes`,
+       wifi_tx_bytes = excluded.wifi_tx_bytes
+     WHERE excluded.mobile_rx_bytes + excluded.mobile_tx_bytes + excluded.wifi_rx_bytes + excluded.wifi_tx_bytes
+        >= daily_usage.mobile_rx_bytes + daily_usage.mobile_tx_bytes + daily_usage.wifi_rx_bytes + daily_usage.wifi_tx_bytes`,
     date,
     totals.mobileRxBytes,
     totals.mobileTxBytes,

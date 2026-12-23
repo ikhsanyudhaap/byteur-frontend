@@ -87,3 +87,8 @@ test('a new number saves without asking', async () => {
   expect(screen.queryByText('Remove This Limit?')).toBeNull();
   expect(mockSaveMobile).toHaveBeenCalledWith(8_000_000_000);
 });
+
+test('a decimal comma is read as a decimal point', async () => {
+  await commitText('Mobile Data Limit', '5,5');
+  expect(mockSaveMobile).toHaveBeenCalledWith(5_500_000_000);
+});

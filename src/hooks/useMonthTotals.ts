@@ -15,8 +15,10 @@ const ZERO_TOTALS: NetworkUsageTotals = {
 // backfilled into daily_usage — no separate monthly backfill/native query
 // needed, unlike per-app's month view (which queries NetworkStatsManager
 // fresh for the whole range, since it was never day-bucketed to begin
-// with).
-export function useMonthTotals(monthKey: string) {
+// with). `refreshKey` is useUsageHistory's `dataVersion`: History is mounted at
+// launch, before the backfill has written anything, so without it the total
+// would stay at whatever the table held then.
+export function useMonthTotals(monthKey: string, refreshKey: number) {
   const db = useSQLiteContext();
   const [totals, setTotals] = useState<NetworkUsageTotals>(ZERO_TOTALS);
   const [loading, setLoading] = useState(true);
@@ -34,7 +36,7 @@ export function useMonthTotals(monthKey: string) {
     return () => {
       cancelled = true;
     };
-  }, [db, monthKey]);
+  }, [db, monthKey, refreshKey]);
 
   return { totals, loading };
 }

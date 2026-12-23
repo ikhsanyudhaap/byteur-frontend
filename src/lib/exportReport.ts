@@ -22,11 +22,11 @@ export function buildExportFileName(fileWord: string, periodSegment: string): st
   return safeFileSegment(`ByteUR_${fileWord}_${periodSegment}`);
 }
 
+// App names come from other developers. A leading apostrophe makes a
+// spreadsheet show a name like "=1+1" as text instead of running it.
 function csvEscape(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 function flagLabel(flag: FlagKind, t: (key: string) => string): string {
@@ -80,13 +80,12 @@ export function buildUsageReportCsv(rows: PerAppRow[], t: (key: string) => strin
 // the exact same period now intentionally produces the exact same name
 // (the share sheet's own Replace/Keep Both prompt handles a repeat export),
 // trading the old timestamp-based uniqueness for a name that's actually
-// recognizable, same tradeoff CalcEI's own export already makes. No need to
-// check/delete an existing cache file first — expo-file-system's
-// `Paths.cache` is explicitly non-durable storage the OS clears on its own
-// schedule regardless.
+// recognizable, same tradeoff CalcEI's own export already makes. Both writers
+// below therefore pass `overwrite`: the previous export is usually still in
+// the cache, and expo-file-system throws on an existing file by default.
 export async function shareUsageReportCsv(csv: string, dialogTitle: string, fileName: string): Promise<void> {
   const file = new File(Paths.cache, `${fileName}.csv`);
-  file.create();
+  file.create({ overwrite: true });
   await file.write(csv);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle });
@@ -175,7 +174,7 @@ export function buildUsageReportHtml(rows: PerAppRow[], t: (key: string) => stri
 export async function shareUsageReportPdf(html: string, dialogTitle: string, fileName: string): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
   const destination = new File(Paths.cache, `${fileName}.pdf`);
-  await new File(uri).move(destination);
+  await new File(uri).move(destination, { overwrite: true });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(destination.uri, { mimeType: 'application/pdf', dialogTitle });
   }
