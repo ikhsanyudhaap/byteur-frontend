@@ -2,11 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useScrollToTop } from 'expo-router';
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { useConfirmModal } from '@/components/confirm-modal';
 import { LogoMark } from '@/components/logo-mark';
 import { PressDim } from '@/components/press-dim';
 import { ThemedText } from '@/components/themed-text';
@@ -204,12 +206,22 @@ function LimitInputRow({
   const { colors } = useAppTheme();
   const [text, setText] = useState(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
 
+  const { confirm, modal: confirmModal } = useConfirmModal();
+
   const commit = () => {
     const trimmed = text.trim();
     if (!trimmed) {
-      // Intentionally blank — the only case that actually clears a
-      // configured limit.
-      onSave(null);
+      // Blank is the only case that clears a configured limit, so ask first;
+      // Cancel puts the saved value back. Nothing saved means nothing to clear.
+      if (valueBytes === null) return;
+      confirm({
+        title: t('limits.removeTitle'),
+        body: t('limits.removeBody'),
+        confirmLabel: t('limits.remove'),
+        cancelLabel: t('common.cancel'),
+        onConfirm: () => onSave(null),
+        onCancel: () => setText(String(valueBytes / GB_BYTES)),
+      });
       return;
     }
     const parsed = Number(trimmed);
@@ -245,6 +257,7 @@ function LimitInputRow({
           GB
         </ThemedText>
       </View>
+      {confirmModal}
     </View>
   );
 }
@@ -282,6 +295,9 @@ function CycleDayStepper({ value, onChange }: { value: number; onChange: (day: n
 }
 
 export default function SettingsScreen() {
+  // Tapping the already-active tab scrolls back to the top.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const {
     colorSchemePreference,
     setColorSchemePreference,
@@ -315,6 +331,7 @@ export default function SettingsScreen() {
         </View>
 
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           keyboardDismissMode="on-drag"

@@ -1,12 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { router } from 'expo-router';
+import { router, useScrollToTop } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useConfirmModal } from '@/components/confirm-modal';
 import { PressDim } from '@/components/press-dim';
 import { PressScale } from '@/components/press-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -502,6 +511,7 @@ function DateRangePopup({
   const { colors } = useAppTheme();
   const [draftFrom, setDraftFrom] = useState(from);
   const [draftTo, setDraftTo] = useState(to);
+  const { confirm, modal: confirmModal } = useConfirmModal();
   // Reset the draft to the last-applied range each time the popup opens,
   // same "compare visible to previous visible" recipe MonthPickerPopup
   // uses to avoid a setState-in-effect.
@@ -524,8 +534,25 @@ function DateRangePopup({
     });
   };
 
+  // Back press only, same as CalcEI's DateRangePopup: Cancel and tapping
+  // outside stay immediate, and an unchanged range closes without asking.
+  const handleBackPress = () => {
+    if (draftFrom === from && draftTo === to) {
+      onClose();
+      return;
+    }
+    confirm({
+      title: t('common.discardTitle'),
+      body: t('common.discardBody'),
+      confirmLabel: t('common.discard'),
+      cancelLabel: t('common.keepEditing'),
+      onConfirm: onClose,
+    });
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleBackPress}>
       <Pressable accessibilityRole="button" style={styles.popupBackdrop} onPress={onClose}>
         <Pressable
           accessibilityRole="button"
@@ -591,6 +618,8 @@ function DateRangePopup({
         </Pressable>
       </Pressable>
     </Modal>
+    {confirmModal}
+    </>
   );
 }
 
@@ -623,6 +652,7 @@ function ExportMenu({
   const db = useSQLiteContext();
   const [open, setOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const { confirm, modal: confirmModal } = useConfirmModal();
 
   const options: {
     key: 'csv' | 'pdf';
@@ -668,7 +698,12 @@ function ExportMenu({
       setOpen(false);
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t('perApp.exportFailedTitle'), t('perApp.exportFailedBody'));
+      confirm({
+        title: t('perApp.exportFailedTitle'),
+        body: t('perApp.exportFailedBody'),
+        confirmLabel: t('common.ok'),
+        tone: 'accent',
+      });
     } finally {
       setExporting(false);
     }
@@ -750,11 +785,15 @@ function ExportMenu({
           </Pressable>
         </Pressable>
       </Modal>
+      {confirmModal}
     </>
   );
 }
 
 export default function HistoryScreen() {
+  // Tapping the already-active tab scrolls back to the top.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const { t, locale } = useI18n();
   const { colors, gradientColors } = useAppTheme();
   const { openUsageAccessSettings } = useNetworkUsage();
@@ -867,7 +906,11 @@ export default function HistoryScreen() {
           />
         </View>
 
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
           {!hasAccess ? (
             <ThemedView
               type="backgroundElement"

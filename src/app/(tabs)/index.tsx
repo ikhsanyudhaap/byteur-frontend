@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -53,10 +53,13 @@ function RadarRing({ delay }: { delay: number }) {
 }
 
 export default function HomeScreen() {
+  // Tapping the already-active tab scrolls back to the top.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const { colors, gradientColors } = useAppTheme();
   const { t } = useI18n();
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
-  useExitConfirmation();
+  const exitConfirmModal = useExitConfirmation();
   const db = useSQLiteContext();
   // A plain daily-average baseline for today's still-accumulating totals —
   // "every relative figure names its baseline" (the taste-critique pass's
@@ -99,84 +102,93 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <LinearGradient
-          colors={heroColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}>
-          <View style={styles.radarWrap} pointerEvents="none">
-            <RadarRing delay={0} />
-            <RadarRing delay={1100} />
-            <View style={styles.radarCore} />
-          </View>
+        {/* The content fits on a normal phone; this only scrolls on a small
+            screen or with a large system font, where it would otherwise clip. */}
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <LinearGradient
+            colors={heroColors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.hero}>
+            <View style={styles.radarWrap} pointerEvents="none">
+              <RadarRing delay={0} />
+              <RadarRing delay={1100} />
+              <View style={styles.radarCore} />
+            </View>
 
-          <View style={styles.heroLogoWrap}>
-            <LogoMark size={104} color="#FFFFFF" />
-          </View>
-          <ThemedText type="subtitle" style={[styles.heroTitle, styles.onGradientText]}>
-            {t('home.title')}
-          </ThemedText>
-          <ThemedText type="small" style={[styles.heroSubtitle, styles.onGradientText]}>
-            {t('home.subtitle')}
-          </ThemedText>
-        </LinearGradient>
-
-        {hasAccess ? (
-          <>
-            <ThemedText type="smallBold">{t('home.today')}</ThemedText>
-            <UsageRow
-              label={t('home.mobileData')}
-              icon="cellular-outline"
-              rxBytes={totals.mobileRxBytes}
-              txBytes={totals.mobileTxBytes}
-              accentColor={heroColors[0]}
-            />
-            <UsageRow
-              label={t('home.wifi')}
-              icon="wifi-outline"
-              rxBytes={totals.wifiRxBytes}
-              txBytes={totals.wifiTxBytes}
-              accentColor={heroColors[1]}
-            />
-            {dailyAverageBytes !== null && (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.dailyAverageCaption}>
-                {t('home.dailyAveragePrefix')}
-                {completedDays.length}
-                {t('home.dailyAverageSuffix')}: {formatBytes(dailyAverageBytes)}
-              </ThemedText>
-            )}
-            <PressScale
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/per-app');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('home.viewAppUsage')}
-              style={[styles.viewAppUsageRow, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
-              <ThemedText type="smallBold">{t('home.viewAppUsage')}</ThemedText>
-              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-            </PressScale>
-          </>
-        ) : (
-          <ThemedView
-            type="backgroundElement"
-            style={[styles.permissionCard, { borderWidth: 1, borderColor: colors.border }]}>
-            <ThemedText type="smallBold">{t('home.permissionTitle')}</ThemedText>
-            <ThemedText type="small" style={styles.permissionBody}>
-              {t('home.permissionBody')}
+            <View style={styles.heroLogoWrap}>
+              <LogoMark size={104} color="#FFFFFF" />
+            </View>
+            <ThemedText type="subtitle" style={[styles.heroTitle, styles.onGradientText]}>
+              {t('home.title')}
             </ThemedText>
-            <PressScale
-              onPress={handleEnablePress}
-              accessibilityRole="button"
-              accessibilityLabel={t('home.enableButton')}
-              style={[styles.enableButton, { backgroundColor: heroColors[0] }]}>
-              <ThemedText type="smallBold" style={styles.onGradientText}>
-                {t('home.enableButton')}
+            <ThemedText type="small" style={[styles.heroSubtitle, styles.onGradientText]}>
+              {t('home.subtitle')}
+            </ThemedText>
+          </LinearGradient>
+
+          {hasAccess ? (
+            <>
+              <ThemedText type="smallBold">{t('home.today')}</ThemedText>
+              <UsageRow
+                label={t('home.mobileData')}
+                icon="cellular-outline"
+                rxBytes={totals.mobileRxBytes}
+                txBytes={totals.mobileTxBytes}
+                accentColor={heroColors[0]}
+              />
+              <UsageRow
+                label={t('home.wifi')}
+                icon="wifi-outline"
+                rxBytes={totals.wifiRxBytes}
+                txBytes={totals.wifiTxBytes}
+                accentColor={heroColors[1]}
+              />
+              {dailyAverageBytes !== null && (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.dailyAverageCaption}>
+                  {t('home.dailyAveragePrefix')}
+                  {completedDays.length}
+                  {t('home.dailyAverageSuffix')}: {formatBytes(dailyAverageBytes)}
+                </ThemedText>
+              )}
+              <PressScale
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  router.push('/per-app');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('home.viewAppUsage')}
+                style={[styles.viewAppUsageRow, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+                <ThemedText type="smallBold">{t('home.viewAppUsage')}</ThemedText>
+                <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+              </PressScale>
+            </>
+          ) : (
+            <ThemedView
+              type="backgroundElement"
+              style={[styles.permissionCard, { borderWidth: 1, borderColor: colors.border }]}>
+              <ThemedText type="smallBold">{t('home.permissionTitle')}</ThemedText>
+              <ThemedText type="small" style={styles.permissionBody}>
+                {t('home.permissionBody')}
               </ThemedText>
-            </PressScale>
-          </ThemedView>
-        )}
+              <PressScale
+                onPress={handleEnablePress}
+                accessibilityRole="button"
+                accessibilityLabel={t('home.enableButton')}
+                style={[styles.enableButton, { backgroundColor: heroColors[0] }]}>
+                <ThemedText type="smallBold" style={styles.onGradientText}>
+                  {t('home.enableButton')}
+                </ThemedText>
+              </PressScale>
+            </ThemedView>
+          )}
+        </ScrollView>
       </SafeAreaView>
+      {exitConfirmModal}
     </ThemedView>
   );
 }
@@ -187,6 +199,11 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,

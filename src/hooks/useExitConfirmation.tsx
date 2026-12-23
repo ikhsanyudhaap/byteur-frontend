@@ -1,8 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback } from 'react';
-import { Alert, BackHandler, Platform } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
+import { useConfirmModal } from '@/components/confirm-modal';
 import { useI18n } from '@/i18n/I18nContext';
 
 /**
@@ -17,32 +18,29 @@ import { useI18n } from '@/i18n/I18nContext';
  * with an "Exit app?" prompt — while on History or Settings instead.
  * Ported from CuanDesk's `src/lib/useExitConfirmation.ts` (same pattern
  * also used inline on CalcEI's Home).
+ *
+ * Returns the popup element, which the screen must render.
  */
 export function useExitConfirmation() {
   const { t } = useI18n();
+  const { confirm, modal } = useConfirmModal();
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         Haptics.selectionAsync();
-        Alert.alert(t('common.exitAppTitle'), t('common.exitAppBody'), [
-          {
-            text: t('common.cancel'),
-            style: 'cancel',
-            onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-          },
-          {
-            text: t('common.exit'),
-            style: 'destructive',
-            onPress: () => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              BackHandler.exitApp();
-            },
-          },
-        ]);
+        confirm({
+          title: t('common.exitAppTitle'),
+          body: t('common.exitAppBody'),
+          confirmLabel: t('common.exit'),
+          cancelLabel: t('common.cancel'),
+          tone: 'accent',
+          onConfirm: () => BackHandler.exitApp(),
+        });
         return true;
       });
       return () => sub.remove();
-    }, [t]),
+    }, [t, confirm]),
   );
+  return modal;
 }
