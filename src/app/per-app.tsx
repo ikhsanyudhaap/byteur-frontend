@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PressDim } from '@/components/press-dim';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, HeaderMinHeight, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
@@ -351,6 +351,7 @@ export default function PerAppScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
+            hitSlop={9}
             style={styles.backButton}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </PressDim>
@@ -445,6 +446,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    minHeight: HeaderMinHeight,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
@@ -623,7 +625,9 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontVariant: ['tabular-nums'],
   },
+  // 0.6 is the lowest step that clears WCAG AA (4.5:1) on both themes' background; 0.5 was
+  // 3.5:1 in light mode.
   backgroundStatText: {
-    opacity: 0.5,
+    opacity: 0.6,
   },
 });

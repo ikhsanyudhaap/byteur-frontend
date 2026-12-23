@@ -22,7 +22,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrendChart } from '@/components/trend-chart';
 import { UsageRow } from '@/components/usage-row';
-import { BottomTabInset, CardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, CardShadow, HeaderMinHeight, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useDeviceUsageTrend } from '@/hooks/useDeviceUsageTrend';
 import { useMonthTotals } from '@/hooks/useMonthTotals';
@@ -230,6 +230,7 @@ function FilterChip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!selected }}
+      hitSlop={{ top: 6, bottom: 6 }}
       style={[
         styles.filterChip,
         {
@@ -281,6 +282,7 @@ function TrendToggleChip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
+      hitSlop={{ top: 6, bottom: 6 }}
       style={[
         styles.filterChip,
         {
@@ -357,6 +359,7 @@ function MonthPickerPopup({
               accessibilityRole="button"
               accessibilityLabel={t('history.previousYear')}
               accessibilityState={{ disabled: !canGoPrevYear }}
+              hitSlop={6}
               style={[styles.yearNavButton, !canGoPrevYear && styles.yearNavButtonDisabled]}>
               <Ionicons name="chevron-back" size={18} color={colors.text} />
             </PressDim>
@@ -371,6 +374,7 @@ function MonthPickerPopup({
               accessibilityRole="button"
               accessibilityLabel={t('history.nextYear')}
               accessibilityState={{ disabled: !canGoNextYear }}
+              hitSlop={6}
               style={[styles.yearNavButton, !canGoNextYear && styles.yearNavButtonDisabled]}>
               <Ionicons name="chevron-forward" size={18} color={colors.text} />
             </PressDim>
@@ -720,6 +724,7 @@ function ExportMenu({
         accessibilityRole="button"
         accessibilityLabel={t('perApp.exportReport')}
         disabled={disabled}
+        hitSlop={4}
         style={[
           styles.exportTrigger,
           { backgroundColor: colors.backgroundElement, borderColor: colors.border },
@@ -759,6 +764,7 @@ function ExportMenu({
                 onPress={() => !exporting && setOpen(false)}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.close')}
+                hitSlop={10}
                 style={styles.exportCloseButton}>
                 <Ionicons name="close" size={20} color={colors.textSecondary} />
               </PressDim>
@@ -1087,6 +1093,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    minHeight: HeaderMinHeight,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
@@ -1159,13 +1166,17 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
+  // The padding in filterRow gives the chips' hitSlop room inside the ScrollView, which would
+  // clip it; the negative margin keeps the spacing around the row unchanged.
   filterScrollView: {
     flexGrow: 0,
+    marginVertical: -6,
   },
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    paddingVertical: 6,
   },
   filterChip: {
     height: 36,

@@ -19,6 +19,7 @@ import {
   Colors,
   type GradientVariantKey,
   GradientVariants,
+  HeaderMinHeight,
   MaxContentWidth,
   Spacing,
 } from '@/constants/theme';
@@ -57,6 +58,7 @@ function Chip({
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
+      hitSlop={5}
       style={[
         styles.chip,
         {
@@ -278,6 +280,7 @@ function CycleDayStepper({ value, onChange }: { value: number; onChange: (day: n
         onPress={() => step(-1)}
         accessibilityRole="button"
         accessibilityLabel={t('limits.decreaseDay')}
+        hitSlop={8}
         style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
         <Ionicons name="remove" size={16} color={colors.text} />
       </PressDim>
@@ -288,6 +291,7 @@ function CycleDayStepper({ value, onChange }: { value: number; onChange: (day: n
         onPress={() => step(1)}
         accessibilityRole="button"
         accessibilityLabel={t('limits.increaseDay')}
+        hitSlop={8}
         style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
         <Ionicons name="add" size={16} color={colors.text} />
       </PressDim>
@@ -387,9 +391,6 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <SectionCard accentColor={accentColor}>
-            <SectionTitle icon="speedometer-outline" accentColor={accentColor}>
-              {t('limits.title')}
-            </SectionTitle>
             <LimitInputRow
               key={`mobile-${mobileLimitBytes}`}
               label={t('limits.mobileLimit')}
@@ -437,9 +438,6 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <SectionCard accentColor={accentColor}>
-            <SectionTitle icon="language-outline" accentColor={accentColor}>
-              {t('settings.language')}
-            </SectionTitle>
             <View style={styles.chipRow} accessibilityRole="radiogroup">
               <Chip
                 label={t('settings.languageEnglish')}
@@ -459,9 +457,6 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <SectionCard accentColor={accentColor}>
-            <SectionTitle icon="newspaper-outline" accentColor={accentColor}>
-              {t('digest.title')}
-            </SectionTitle>
             <View style={styles.chipRow} accessibilityRole="radiogroup">
               <Chip
                 label={t('digest.off')}
@@ -522,6 +517,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   header: {
+    minHeight: HeaderMinHeight,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     paddingBottom: Spacing.three,
@@ -565,7 +562,9 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
+    columnGap: Spacing.two,
+    // Room for each chip's hitSlop, so wrapped rows' touch areas don't overlap.
+    rowGap: 10,
   },
   chip: {
     paddingHorizontal: Spacing.three,

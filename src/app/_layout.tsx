@@ -16,6 +16,7 @@ import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionCallback } from 'expo-quick-actions/hooks';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -136,6 +137,8 @@ function RootStack() {
   const { scheme } = useAppTheme();
   return (
     <RouterThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+      {/* Follows the app's own Color Scheme setting, which can differ from the phone's. */}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <StackFadeIn fadeIn coverColor={SPLASH_BACKGROUND_COLOR}>
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
@@ -174,6 +177,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 
   return (
     <View style={errorBoundaryStyles.container}>
+      <StatusBar style="light" />
       <Text style={errorBoundaryStyles.title}>Something went wrong</Text>
       <Text style={errorBoundaryStyles.message}>{error.message}</Text>
       <Pressable onPress={retry} style={errorBoundaryStyles.button}>

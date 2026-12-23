@@ -96,6 +96,9 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+// Shared by every screen's header so titles don't shift between screens:
+// History's 40dp export button, the header's padding and its 1dp divider.
+export const HeaderMinHeight = 40 + Spacing.three * 2 + 1;
 
 // Ported from CalcEI's `cardShadow` (src/theme/theme.ts) — same values,
 // Android-only since this app is. Shared here, not redefined per screen,
