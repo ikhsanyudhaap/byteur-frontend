@@ -60,9 +60,11 @@ actually rendering and looking at the result before calling work done.
 
 **B. Per-screen interaction completeness** — [§](#b-per-screen-interaction-completeness)
 - Cover every discard-trigger path (close button, hardware back via onRequestClose, any toggle doubling as exit) with the same confirm — route them all through one shared function, not duplicated per site.
+- Memoize that shared discard function and list it in the hardware-back effect's dependencies — a stale handler can miss cleaning up a draft item created silently (e.g. on first file attach).
 - Apply haptic feedback consistently on every interactive element, including buttons inside confirm dialogs — fire it directly in onPress (not nested inside a conditional callback), and don't forget external Linking.openURL links sitting next to buttons that have haptics.
 - Give every password field an eye-toggle icon with a state-flipping accessibility label.
 - Add an explicit paste button with haptic to code/OTP/verification-code fields specifically — don't rely solely on the OS clipboard-suggestion banner, and don't add it to general text inputs.
+- Give every search box a clear icon at its right end: a filled circle with an X, 16-18px in secondary text color, shown only while there is text, with `hitSlop` 10, a light haptic and its own "Clear search" label in EN and ID. Keep enough right padding so long text never runs under it. Reference: ByteUR `per-app.tsx`. Missed in a mockup, 2026-12-24.
 - Never use a bottom-sheet Modal for anything with text input — use a full route screen instead; a simple centered no-input popup is the one exception.
 - Scope hardware-back interception with useFocusEffect, not a plain useEffect — a plain effect's listener stays active while merely mounted and can hijack a different screen pushed on top.
 - Reuse the app's one existing modal/push transition preset rather than inventing a new one per screen; gate content render on the transition finishing (not just the fetch resolving) if the screen fetches data on mount.
@@ -120,6 +122,7 @@ sub-structure in the source — the real section is one flat list):
 - Treat a semantic/identity color (a media-kind badge, a status chip) as a fixed hue sourced from a separate palette, never the user's selectable theme accent — only chrome elements (buttons, active-tab tint) should follow the accent.
 
 *Modals, keyboards & cross-window coordinates*
+- Open the keyboard on every text field on a real phone and check that both the field and the main button stay visible — Android's `resize` setting didn't shrink the layout in Mumet (SDK 58); pad the screen by the keyboard height and scroll the focused field into view.
 - Don't assume a container measurement and a system event's coordinates (e.g. the keyboard's position) share a coordinate space just because they're nearby in code — a transparent/overlay Android modal renders in its own native window.
 - Don't add the ScrollView's current scroll offset on top of an already-absolute `measureLayout` result — that double-counts the offset and overshoots on a form scrolled deep already.
 - Check the real sibling-app source before matching a shared "popup backdrop" padding value — different popup *shapes* (a compact picker menu vs. a content dialog) use different values even within one app; grep every `<Modal>` usage and classify each by shape before fixing.
@@ -127,6 +130,13 @@ sub-structure in the source — the real section is one flat list):
 *Cross-app code duplication & dependencies*
 - Grep every sibling app for the same independently-ported file/pattern before calling a bug fully closed — a component copied (not shared via a real package) across apps drifts silently once fixed in only one.
 - Check whether a dependency flagged "unused" is actually a transitive runtime requirement before deleting it — usage-detection tools have a real false-positive rate here.
+
+*Saving, sharing & re-opening files (Expo)*
+- Keep a "Download / Share" popup open underneath the system folder picker or share sheet; on iOS, presenting one while a Modal is closing can silently fail.
+- Detect a cancelled folder picker by its error message, not its code — R8 renames the class the Android code is derived from.
+- Never pass an app-made filename's URI through route params as-is; copy the file to a plain cache name first.
+- Never delete a "thumbnail" without checking it isn't the real file itself.
+- Make a tappable card's main area a sibling of its icon buttons, not a button wrapped around them.
 
 *Gesture & press handling*
 - Never conditionally swap a press-and-hold button's child icon for a different component based on pressed state — swapping component types unmounts the touched native view mid-gesture and can silently break onPressOut; toggle opacity on permanently-mounted stacked views instead, and memoize handlers with useCallback.
@@ -149,15 +159,17 @@ sub-structure in the source — the real section is one flat list):
 - Wire a footer Cancel button to actually close/navigate back through the same discard-confirm path the X/back button uses — don't just reset local form state while leaving the screen open.
 
 *Animations & transitions*
+- Opening a mode that adds controls to every row of a long FlatList (checkboxes, arrows): give them to the on-screen rows first and to the other mounted rows about 400ms later. Reanimated starts its clock before the new views are on screen, so adding 100+ rows' controls at once can use up a 200ms `entering` animation before its first frame, and it only shows "sometimes" (CalcEI Activity, 2026-12-24; found by reading the code, not measured on a phone yet).
 - Use `presentation:'transparentModal'` for a secondary screen that should read as sliding in over a screen that stays put — it never runs any enter/exit animation on the screen underneath, sidestepping the `_left`/`_right` anim-file-pairing question entirely.
 - Add `android:zAdjustment="top"` to a custom pop/close animation resource for a shift+cross-fade "both screens move" transition, or the reappearing screen draws over the closing one during the pop.
 - Reserve the "both screens move" shift+cross-fade treatment for a screen that should read as genuine two-screen motion; keep POS/fast-input contexts on the lightest/fastest preset instead.
 - Watch for a stale-binary false negative when testing a transition-plugin change on an existing dev-client build — a live Metro JS reload still resolves against whatever anim resources were compiled into that older binary.
 - Replace a prop-mirroring `useEffect(() => setState(propValue), [propValue])` with a `key` on the component instead — it's the textbook anti-pattern and gets flagged by React Compiler's own lint rule.
 - Use a dependency-free `useEffect(() => { ref.current = false; })` (no array) to reset a one-shot "suppress this render's animation" ref — resetting it via an effect keyed on a specific value gets stuck permanently true if a concurrent change leaves that value unchanged.
-- Pair a FlatList row's `layout` animation with matching `entering`/`exiting` animations at the same duration, or filtered-out/added rows pop instantly while reordered rows slide smoothly, reading as inconsistent.
+- A deliberate one-row move (arrow tap) may slide: turn `LinearTransition` on for only the two rows involved, change the data one frame later, then turn it off.
 - Gate any animation/behavior scoped to one specific trigger (a search filter) against every OTHER state change the same shared row component re-renders for, or it fires on all of them — but treat the gating technique itself as unsafe: a suppress-ref resets after the triggering render while FlatList/FlashList fill in further rows across later internal batches that read the flag after it's already reset, producing ghosting/stutter either way.
 - Standing rule: do not add `entering`/`exiting`/`layout` row animation to a FlatList/FlashList row for filter/search/sort-driven changes in any app — it has failed on both list types; swap the list instantly instead, and use a different mechanism (animating only visible rows, or a library with first-class move support) if smooth reflow is wanted later.
+- Reordering by timestamp must handle entries that share the same time (space them out) — never let an enabled arrow silently do nothing.
 - Give dark mode its own (smaller) shadow/glow opacity values rather than assuming one number works for both themes — a brand-color glow that's a brighter shade in dark mode compounds against the darker surface behind it.
 
 *Loading/empty states & async data*
@@ -172,10 +184,13 @@ sub-structure in the source — the real section is one flat list):
 - Make a home-screen widget's deep-link target a REAL matched route rather than a deliberately-unmatched path — expo-router's own linking resolution intercepts an unmatched path independently of any app-level Linking listener and resets to its generic Unmatched Route screen, winning the race regardless of listener order.
 - Pair a live notification-tap listener with a one-time `getLastNotificationResponseAsync()` check (and clear it after handling) — a genuinely cold (fully killed) launch caused by the tap never fires the live listener at all.
 - Persist a PIN/biometric lock's "last unlocked at" timestamp to disk and check it on any fresh lock-context mount, not just the live `AppState` listener — an in-memory grace-period ref doesn't survive a process cold-started by an external path like a widget button.
-- Set `statusBarStyle` explicitly on the root navigator's `screenOptions` to match the app's own theme — native-stack manages iOS status bar style itself and can silently follow the OS appearance instead of `expo-status-bar`'s component.
+- Set `statusBarStyle` explicitly on the root navigator's `screenOptions` to match the app's own theme — native-stack manages iOS status bar style itself and can silently follow the OS appearance instead of `expo-status-bar`'s component. On iOS also set `UIViewControllerBasedStatusBarAppearance: true` in `ios.infoPlist`.
 - Register a quick-action/shortcut listener at module scope as the very first import in the root layout (ahead of heavier imports) on iOS SDK 58+ — the scene lifecycle delivers a cold-launch shortcut tap before any React-effect-based listener exists, and the synchronous "initial" constant isn't a safe fallback either.
 
 *Android native config: resources, permissions & background services*
+- Test any long job (video export, upload, big import) on a real phone while opening several other apps, not just the home screen — Android can freeze the app, and a hardware video encoder may never recover (Mumet, 2026-12-24: stuck at 0% for good). A long job the user may walk away from needs a foreground service, but on Xiaomi/HyperOS that isn't enough: opening a second app after leaving froze it anyway (check `dumpsys greezer`). Also detect a stalled job when the app comes back (compare the position reached, not whether events arrive), stop it, run it again and say so.
+- Start a foreground service with `startService` when the app is on screen; `startForegroundService` crashes the app if the job ends before the service is up. Android 15+ also needs `onTimeout` handled, and Play Console needs a declaration per service type.
+- iPhone progress outside the app (Live Activity): from SDK 58, Expo's own `expo-widgets` builds it from TypeScript, no hand-written Swift extension (read from its source for Mumet, 2026-12-24; not built yet). Don't list it in the plugin's `widgets`; exclude `expo-widgets` and `@expo/ui` from Android autolinking if Android doesn't use them; set a stale date so it can say "Paused" while iOS has the app suspended; end leftovers at app start; never show a file name. It does not keep the app running. The new extension needs its own signing profile and app group, so expect to sign in to Apple for the first build.
 - Add a static `AndroidManifest.xml` `<meta-data>` reference for any resource looked up dynamically by string name at runtime (app shortcuts, a notification icon by ID) once resource shrinking is enabled — a `tools:keep` rule alone is not reliably honored; verify by inspecting the actual built `.aab`/`.apk`, not just a prebuild dry run.
 - Explicitly force a reconnect (e.g. `requestRebind`) the moment a special-access permission (Notification Access, Accessibility Service, VPN, Device Admin) transitions from not-granted to granted — the OS doesn't reliably reconnect a long-lived background service/listener on its own, and the permission-check API reporting "granted" doesn't mean the live connection came back.
 - Guard a config plugin's read of a file generated by ANOTHER plugin with `fs.existsSync()` and skip gracefully — EAS evaluates every plugin in the array during cross-platform fingerprinting regardless of the platform flag actually being built, so an Android-only plugin's file read can crash even an iOS-only build.
@@ -218,6 +233,11 @@ sub-structure in the source — the real section is one flat list):
 - Split a translucent SVG fill into `fill="rgb(...)"` + `fill-opacity` instead of a single `fill="rgba(...)"` attribute for any SVG→PNG preview rasterizer (e.g. Inkscape) — plain SVG doesn't support the rgba() functional-notation inside a presentation attribute and silently renders opaque black instead.
 - Budget for widget visual polish as an iterative by-feel tuning loop against real on-device screenshots, not a derive-once-from-a-formula exercise.
 - Treat a native widget's first tap right after placement/resize/rotation being silently consumed (no navigation) as the library's own deliberate size-correction behavior, not a bug in your own component code.
+
+*Checking on a phone: Expo Go or a development build*
+- Expo Go only runs apps whose native modules it includes. Without a fallback, a missing one stops the app at launch (Mumet's `react-native-audio-api`), so use a development build there. SQLCipher through `op-sqlite` (Amankeun) isn't included either.
+- A sign-in that returns through a verified App Link (`https://...`) can't finish in Expo Go when the real app is installed: Android opens the installed app instead (CuanDesk's Google sign-in, 2026-12-25). Use another sign-in method for the check.
+- Before opening a development build for the first time, let the dev server finish the bundle. A slow first bundle can end in a connection timeout that closes the app.
 
 *SQL writes & dedup races*
 - Wrap N sequential individual SQL writes in a loop inside one transaction, not N bare round trips — each round trip is its own commit/fsync cycle.
@@ -268,6 +288,15 @@ sub-structure in the source — the real section is one flat list):
 - Standardize the gap above AND below a header divider explicitly across every screen, rather than trusting whatever margin a first content element already has for its own unrelated purpose — override the margin only on that one first-rendered instance to avoid also shrinking the spacing between every other item sharing that style.
 - Set `showsVerticalScrollIndicator={false}` (and the horizontal equivalent) on every ScrollView/FlatList/SectionList app-wide by default, including inside shared modals/sheets — the default scrollbar thumb's low contrast blends into a light background but reads as a bright, seemingly dark-mode-only bug against a dark one.
 - Trim/scrub player: throttle seeks while dragging and seek exactly on release, pause when the screen loses focus, and fit a default End time to the clip's real length once it loads.
+- Every save and delete the user confirms needs a visible failure message, and the screen stays
+  open. When several things are deleted one by one, don't say "nothing was deleted": reload the
+  list so it shows what is left (Amankeun, 2026-12-24).
+- Before queuing a new build to test JS changes, check whether the installed development build
+  still fits: diff `package.json`, `app.json` and `plugins/` since its commit. With no native
+  module added and only patch updates it usually still runs; opening it is the real test.
+- A denied permission (camera, microphone, notifications) must show a message with an Open
+  Settings button. A silent return looks like a dead button. Say to save first when a form is
+  open: iOS can restart the app when the permission changes (Amankeun, 2026-12-24).
 - Add `keyboardDismissMode`/`keyboardShouldPersistTaps` to every scroll container with a text input as a day-one convention on a new app — it's cheap to apply while writing a screen and easy to simply never port into an entire new app otherwise.
 
 ## A. Visual design & consistency
@@ -555,6 +584,15 @@ Run this on every new screen, sheet, dialog, or picker before calling it done:
    logic lives in more than one place, extract it into one shared function
    that does the confirm check, and route every exit control through that
    one function — don't duplicate the bare exit call at each site.
+   **Confirmed real bug (stale back handler)**: sharing the function isn't
+   enough if hardware back is registered in an effect with missing
+   dependencies. Amankeun's Add Item silently creates the item when a file is
+   attached; its back handler depended on `dirty` alone, so editing a field
+   and then attaching a file left it holding the old, empty item id, and
+   Discard kept the item and its file in the vault (fixed 2026-12-20,
+   `app/add-edit-item.tsx`). Memoize the discard function on everything it
+   reads and list it in the effect's dependencies; treat a silenced
+   `exhaustive-deps` warning on a back handler as a likely bug.
 2. **Haptic feedback on every interactive element.** Pick one convention and
    apply it everywhere — e.g. light impact on Cancel/secondary actions,
    medium impact on Confirm/destructive actions, distinct success/warning/
@@ -1573,6 +1611,11 @@ distinct:
   library itself* — calling it unconditionally from cross-platform
   code is safe and no-ops cleanly on iOS, confirmed by reading
   `AndroidWidget.ts`'s source directly rather than guessing.
+- A widget that reads a setting from storage (language, hide amounts) must
+  be refreshed AFTER that write finishes: `storage.setItem(...).then(
+  refreshAllWidgets)`, not two calls side by side. Otherwise it can read
+  the old value, and because the module-level setters are shared, put the
+  old value back in the running app too (CalcEI, 2026-12-23).
 - When a widget needs to read the same data a React Context otherwise
   owns (transactions, settings, auth session, a privacy/mask toggle),
   reuse that context's own storage keys and module-level setters
@@ -2957,6 +3000,8 @@ distinct:
   after every render, which is correct and cheap for a single ref write,
   and sidesteps the whole "did the value I'm watching actually change"
   question entirely.
+- **(Superseded — history only. The fix in this entry later caused overlapping rows and was
+  removed; see the 2026-12-13 correction further down.)**
 - **A FlatList row with a `layout` animation (e.g. Reanimated's
   `LinearTransition`) but no `entering`/`exiting` animation looks fine for
   reordering but inconsistent for filtering.** `layout` only tweens a view
@@ -3139,6 +3184,11 @@ distinct:
   settles before the second one is even enqueued. Worth checking for on any screen that chains a
   dismiss/pop with an immediate navigate in one handler, not just auth flows.
 
+- **Check the status bar icons in light mode on a real build** (ByteUR, 2026-12-24, seen on an
+  Android 16 phone). The app never rendered `<StatusBar>`, so its icons stayed white on a
+  near-white background (1.1:1), in the Play Store build too. Render one in the root layout from
+  the app's own theme setting (`style={scheme === 'dark' ? 'light' : 'dark'}`), not `auto`, because
+  the in-app choice can differ from the phone's. Give a fixed-color crash screen its own.
 - **An Expo SDK 58+ app's iOS status bar style can silently ignore `expo-status-bar`'s own
   `<StatusBar style=.../>` component and instead follow the phone's own system-wide Light/Dark
   appearance setting**, independent of whatever the app's own in-app theme is switched to.
@@ -3154,6 +3204,12 @@ distinct:
   component controlling it alone is not enough once native-stack is in the tree. Check for this
   on any app with a user-facing theme toggle that's independent of the OS appearance, not just
   ones that happened to get a bug report.
+  - **`statusBarStyle` needs an Info.plist key as well** (Mumet, 2026-12-23; read in the library
+    source, not tested on an iPhone). Expo's template sets
+    `UIViewControllerBasedStatusBarAppearance` to `false`. With that, react-native-screens logs an
+    error whenever `statusBarStyle` is set, and React Native says its own status bar call does
+    nothing in apps built with the iOS 27 SDK. Set the key to `true` in `ios.infoPlist`; it takes
+    a new native build.
 
 - **A Home Screen quick-action (app shortcut) tap that cold-starts the app on iOS can be silently
   dropped on Expo SDK 58+** — the scene lifecycle (default from SDK 58 on) delivers a cold-launch
@@ -3555,6 +3611,23 @@ distinct:
   back to scheme-based over 4 more commits) — don't re-derive it per app, just
   check which kind of swatch the picker uses and apply the matching rule.
 
+- **Reordering by timestamp must handle ties, not silently do nothing.** CalcEI's
+  Activity arrows gave the moved row a time between its new neighbors; entries
+  saved with no time of day (batch add, receipt scan, CSV) all share midnight,
+  so sometimes no free millisecond existed and the tap was ignored — reported as
+  "sometimes the top one can't move down" (fixed 2026-12-23, `reorderDay` in
+  `src/utils/txOrder.ts`). When there's no gap, space the bunched entries out
+  and save them in one write. An arrow that looks enabled must always work.
+
+- **Animating a swap in a FlatList without animating filters.** A standing
+  `layout`/`entering`/`exiting` on every row ghosts and stutters on
+  filter/search changes (see the correction above). For a deliberate one-row
+  move, turn `LinearTransition` on for only the two rows involved, make the data
+  change one frame later (Reanimated registers `layout` after the render that
+  adds it), then turn it off. For controls that appear on a mode switch, use
+  `entering` on the on-screen rows only, not every mounted row. Written
+  2026-12-23 for CalcEI; not yet confirmed on a device.
+
 - **A media trim player has a few traps beyond play/pause.** Built for Mumet
   (2026-12-16 to 12-20, `src/components/TrimPlayer.tsx`, `expo-video` +
   `expo-audio`; not yet confirmed on a device when written):
@@ -3572,6 +3645,130 @@ distinct:
     digits).
   - `expo-audio` needs `expo-asset` as a peer dependency, and adding any of
     these native modules means a new dev build, not just a JS reload.
+
+- **Saving, sharing and re-opening a file the app made has several traps.** From
+  Mumet's export popup and "edit again" (2026-12-23, `ExportModal.tsx`,
+  `saveToFolder.ts`, `copyForEditing` in `exportFile.ts`; Expo SDK 58). Found by
+  reading the installed library source and covered by Jest with mocks; not yet
+  confirmed on a device when written:
+  - **Folder download needs no new package or permission**:
+    `Directory.pickDirectoryAsync()` then `file.copy(folder)`. The copy is
+    native, so a large video never passes through JS.
+  - **The copy always keeps the source's own filename**, and an Android folder
+    (`content://` tree) can't be written to by path. To save under another name,
+    make a renamed temporary copy in cache, copy that, then delete it.
+  - **A taken name is reported differently per platform.** Android's copy throws
+    "Destination already exists"; iOS's copy error is localized, so check
+    `new File(folder, name).exists` first there. Number the name, don't overwrite.
+  - **Cancel arrives as a thrown error.** Match its message ("cancelled"); the
+    Android error code comes from a class name that R8 renames in release builds,
+    so a code check can pass in dev and fail in production.
+  - **Keep the popup mounted under the picker/share sheet** and show busy, saved
+    and failed states in it, rather than closing it first.
+  - **`useLocalSearchParams` decodes values**, so a `file://` URI holding `%20`,
+    `%25` or `%23` reaches the next screen changed. Document-picker URIs hide this
+    because their cache names are plain. Copy the file to `<timestamp>.<ext>` and
+    pass the display name separately.
+  - **Strip the app's own suffix before adding it again**, or a second edit gives
+    `name_Edited_Edited`.
+  - **A saved history entry can outlive its file.** Check it exists before edit,
+    share or download, and say so if it's gone. On iOS the app's container path
+    can change after an update, so store a relative path, or swap in the current
+    container when reading (Mumet's `getHistory`, which also repairs old entries).
+  - **An image's thumbnail may be the output file itself.** Mumet's "remove from
+    list" deleted the thumbnail, and so the image it promised to keep. Delete a
+    thumbnail only when its path differs from the output's (fixed 2026-12-23).
+
+- **iOS swipe-back guards: use `usePreventRemove`, not `beforeRemove`, on
+  expo-router 58+.** Neither the X button nor Android's back handler sees the
+  iOS edge swipe, so a dirty form needs its own guard. Expo Router 58's
+  bundled navigation no longer emits `beforeRemove` (router 57 still does), so
+  an old listener registers without error and never runs. CuanDesk's
+  `FormScreen.tsx` and `qr-code.tsx` were left that way by the SDK upgrade,
+  and a type cast on `navigation` hid the TypeScript error. Found by reading
+  the installed library and fixed 2026-12-23; not device-tested.
+  - Replacement: `usePreventRemove(dirty, ({ repeat }) => ...)` from
+    `expo-router`; call `repeat()` when the user confirms Discard.
+  - It blocks every removal, `router.back()` included. After a successful
+    save, or a Discard from the X button, call the hook's returned
+    `disablePrevention()` before navigating, or the prompt shows again.
+  - Rather than editing every save handler, use one shared hook (CuanDesk
+    `src/hooks/use-swipe-back-guard.ts`): the native swipe arrives as a `POP`
+    action, so prompt only for that and `repeat()` anything else (a
+    `<Redirect>`). Have the app's `useRouter` wrapper switch the focused
+    screen's guard off before `back()`/`replace()`; repeating a blocked
+    `back()` late can close the wrong screen when a push follows it. Checked
+    in tests against the real router, not on an iPhone.
+  - After any navigation upgrade, grep for event names passed to
+    `addListener` and check the installed library still emits them.
+  - Keep a test that runs the guard against the real router
+    (`expo-router/testing-library`, which needs `@testing-library/react-native`
+    as a dev dependency), not a mock, so an upgrade that breaks it fails CI.
+    Example: CuanDesk `src/hooks/__tests__/use-swipe-back-guard.test.tsx`.
+    Break the guard once on purpose to prove the test fails.
+  - An app that never calls `back()` and `push()` in the same tick can use the short version
+    without a `useRouter` wrapper: ask on `POP`, `repeat()` everything else. Example: Mumet
+    `src/hooks/use-swipe-back-guard.ts`.
+  - `expo-router/testing-library` replaces `react-native-reanimated` with an empty object when its
+    mock can't load, so `createAnimatedComponent is not a function`. Mock reanimated in the test
+    and import the components before the testing library. Example: Mumet
+    `src/components/__tests__/EditScreenShell.test.tsx`.
+
+- **Saving an edited image: keep its format, and know that PNG ignores quality** (Mumet,
+  2026-12-23). Defaulting to JPG drops the transparency of a PNG or WebP. `expo-image-manipulator`'s
+  `compress` value doesn't shrink a PNG, so a "Compress" option on one does nothing; save it as
+  WebP, which keeps transparency, and tell the user on that screen.
+
+- **Don't offer Discard while a payment or save is still sending.** The server
+  may still record it, so "discarded" is untrue and the user may submit it
+  twice. Block every exit while the request runs (X button, Android back, iOS
+  swipe), not only the Cancel button, and make sure the request has a timeout
+  so nobody gets stuck. CuanDesk's Checkout blocked only Cancel Order until
+  2026-12-23.
+
+- **Testing an expo-router screen with Jest.** From ByteUR's
+  `src/__tests__/settings-limit-prompt.test.tsx`, 2026-12-23:
+  - Keep test files outside the routes folder (`app/` or `src/app/`):
+    expo-router treats the files in there as routes.
+  - Mock the CSS import (`jest.mock('@/global.css', () => ({}))`) if the
+    theme file imports one, or Jest fails trying to parse it.
+  - The first render loads all of React Native and can pass Jest's 5-second
+    limit on a cold cache, so set `jest.setTimeout(30_000)` in that file.
+  - Remove the behaviour once on purpose and check that the test fails.
+
+- **A screen with a period filter must never show one period's numbers under
+  another period's label.** Store the loaded data together with the period it
+  belongs to, ignore replies that arrive after a newer pick, and show a retry
+  when the new period fails instead of leaving the old numbers up. Example:
+  CuanDesk `app/attendance.tsx` (2026-12-23).
+  - Check the server's row limit (`to_list(500)`, `limit=`) before adding up
+    totals in the app. If a reply can be cut off, say so on screen; hours or
+    money that are silently too low are worse than an error.
+  - When formatting hours and minutes, round the total first. Rounding only
+    the remainder turns 119.7 minutes into "1h 60m".
+
+- **Saving daily totals: a day saved while it is still running must be read
+  again after it ends.** ByteUR saved today's total on every open and then
+  resumed from the day after the last saved one, so each day kept the total
+  from its last visit and history read too low for weeks (found and fixed
+  2026-12-23).
+  - Resume from the last saved day itself, not the day after.
+  - Don't let a lower total replace a higher one: a failed native query can
+    look like zero.
+  - After a long absence, count back from today, not forward from the last
+    saved day, or a cap on days leaves the newest ones missing.
+- **A tab mounted at launch (`lazy: false`) reads its data once, before
+  anything new is saved.** Pass a counter that goes up after every save into
+  each hook that reads that data. A row count won't do, because it stays the
+  same when only today's row changes (ByteUR's month total, 2026-12-23).
+- **Exporting to a fixed file name fails the second time.** Expo's
+  `File.create()` and `File.move()` throw if the file exists. In the app's own
+  cache, pass `{ overwrite: true }`. This doesn't apply to a folder the user
+  picked, where the existing file must be kept.
+- **Accept a decimal comma in number fields.** Indonesian users type "5,5",
+  and `Number('5,5')` is `NaN`. ByteUR silently put the old value back.
+  Replace the comma before parsing, and decide how thousand separators are
+  handled if the field takes large amounts.
 
 ## How to use this
 

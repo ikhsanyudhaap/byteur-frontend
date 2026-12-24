@@ -54,7 +54,11 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - Budget many review rounds for a real dark-mode pass; ask when a bug report is genuinely ambiguous rather than guessing and iterating blind.
 
 **Bottom tab bar** — [§](#bottom-tab-bar)
-- Two house styles exist on the same floating frame (CalcEI: no active pill; CuanDesk: soft tinted pill) — pick one deliberately.
+- In the real app the open tab's icon is **filled**, the others are outlines. Only a mockup uses a thicker line instead (missed once, 2026-12-24).
+- The divider belongs to a backdrop layer **behind** the bar (`position: absolute`, inset 0), never a `borderTopWidth` on the bar's own wrapper: that puts two lines against each other (missed once, 2026-12-24).
+- One bar size for every app (user, 2026-12-24): 69 high, 16 from the screen's sides, radius 24, `elevation: 10`, titles 11px with line height 13. Active highlight: 50 high, inset 8 at the sides, radius 16, no outline or shadow of its own.
+- Middle FAB (+) in the bar = icons only, no titles (26px icons, fixed 50 tab height, title kept as `accessibilityLabel`).
+- Two house styles exist on the same floating frame (CalcEI: icons only, 26px, soft pill; CuanDesk: icon + title, soft tinted pill) — pick one deliberately.
 - Exact bottom-gap formula: `Math.max(insets.bottom * (iOS ? 0.5 : 1), 8)` — don't re-derive it from a screenshot.
 - The top divider is flush by construction (shared parent, no `paddingTop`), never a separately-tuned gap value.
 - A `.dc.html` mockup has its OWN simpler house style for this bar — copy the most recently-built sibling app's mockup file, not the live RN source.
@@ -84,6 +88,8 @@ documented* mistake; it can't catch something nobody has looked at yet.
 **Screen template: ScrollView + sticky header from day one** — [§](#screen-template-scrollview--sticky-header-from-day-one)
 - Every screen gets a real `ScrollView` from its very first version, even a near-empty placeholder.
 - The screen title goes in a fixed header ABOVE the `ScrollView`, never scrolling with the content.
+- Title sizes for a new app: 22 (line height 28) on main tabs, 18 on opened screens, as in Mumet. In an existing app, only fix the titles that break that app's own pattern: don't force one size across apps with different fonts (user, 2026-12-24).
+- Before enlarging a title that sits between header buttons, measure its longest text in every language at 320 wide. CalcEI's Add Transaction stays at 16 for this reason.
 - Don't share one "big heading" text style between a sticky header and an unrelated hero KPI value — override size locally per role instead.
 
 **Lock/PIN-entry screen layout** — [§](#lockpin-entry-screen-layout)
@@ -97,6 +103,15 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - When narrowing a settings picker's option list (e.g. removing a timer choice), map an old stored value that's no longer offered DOWN to the nearest value still offered, never up — an update should only ever tighten a security-relevant setting, never silently loosen it.
 - "Never" in a duration picker: `JSON.stringify(Infinity)` is `null`, so JSON-backed storage silently reads it back as "nothing saved" — store a sentinel like `-1` and handle it explicitly in the elapsed-time check.
 - Changing the DEFAULT auto-lock delay changes it for everyone who never picked one; "Immediately" also locks after a trip to the camera, gallery or share sheet — decide that on purpose.
+- Wrong-PIN limit: 3 tries, then a wait that doubles. EVERY place that asks for the current PIN (lock screen, Change PIN, biometrics toggle) goes through the same counted check, not just the lock screen.
+- Auto-lock and PIN waits compare clock times, so handle a clock that was moved: a negative time away counts as expired (lock), and the remaining wait is never longer than the wait that was earned (CalcEI, 2026-12-23).
+- Don't record a new "left the app" time while the app is already locked: on iOS the Face ID prompt itself reports inactive -> active, which with "Immediately" can lock the app again right after a successful unlock.
+- EVERY Modal in the app hides while locked, not only the confirm popup: sheets, date/time pickers, sort menus, long-press menus. Grep `<Modal` to check (CalcEI had four without it).
+- Count only `background` as leaving the app, never iOS's `inactive`: Control Center, the notification shade and Face ID all report `inactive`, and would ask for the PIN each time.
+- An overlay lock screen hides the app from the eye only. While locked, set `importantForAccessibility="no-hide-descendants"` (Android) and `accessibilityElementsHidden` (iOS) on the app content, or TalkBack/VoiceOver still reads the balances behind it. Check with `uiautomator dump --compressed`; the plain dump also lists hidden nodes.
+- PIN pad: reserve the error line's height so the keys never move, dim the keys during a wrong-PIN wait, and give empty dots at least 3:1 contrast.
+- Selection mode: batch actions (Delete, Duplicate) are disabled at 0 selected, and small row controls get a full-size touch area.
+- Money: shorten amounts per language, not only per currency. Indonesian uses "rb"/"jt"; there "M" means miliar (billion), so "Rp12,5M" reads 1000x too big. Join symbol, digits and unit with non-breaking spaces, and test format, input and masking over EVERY currency offered.
 
 **Press feedback (scale vs dim)** — [§](#press-feedback-scale-vs-dim)
 - `PressScale` (Reanimated, 6% scale): content cards, primary CTA buttons, confirm/cancel pairs.
@@ -123,6 +138,7 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - One app-wide host plus an imperative `AppAlert.alert(...)` with the same call shape as `Alert.alert`, so non-component code can ask too.
 - Every RN `Modal` that can ask something while open renders its own host inside it — iOS never shows a Modal presented from underneath an open one.
 - Keep the popup hidden while the app is locked (a Modal draws above the lock screen); ignore a second tap during the fade-out; hardware back = Cancel.
+- Emptying a saved field that deletes its value is a removal too: ask first, and Cancel puts the old value back.
 
 **Secret/password input (show/hide eye)** — [§](#secretpassword-input-showhide-eye)
 - The icon shows the CURRENT state: open eye = text showing, slashed eye = hidden. Same rule on input boxes and read-only detail rows.
@@ -384,6 +400,10 @@ sibling apps unasked just because the pattern is now named here (see
     list would need scrolling through an undifferentiated wall of rows,
     switch to collapsible groups with one icon per group instead.
 
+**Don't title a card twice** (ByteUR, 2026-12-24). When a group label sits
+above a single card, leave the title out of the card. Titles inside cards are
+for groups that hold several cards.
+
 ## Dark-mode accent & badge-icon tokens
 
 Pulled from CuanDesk's ~10-round on-device dark-mode review (2026-11-18,
@@ -469,6 +489,10 @@ the full blow-by-blow). These recur across apps, not just CuanDesk.
 
 ## Bottom tab bar
 
+**Standard (user's rule, 2026-12-23): if the bar has a FAB (+) button in
+the middle, show the tabs as icons only, without titles**, to make the bar
+more visible and tidy. Sizes and pitfalls are under "CalcEI style" below.
+
 Two established house styles exist, both built on the *same* floating
 frame — pick one deliberately rather than defaulting to the platform's
 native tab bar if visual consistency with the other apps matters:
@@ -476,12 +500,22 @@ native tab bar if visual consistency with the other apps matters:
 - **CalcEI style**: floating rounded pill (not flush with the screen
   edge), opaque fill (`surfaceSecondary`, no blur), border + shadow, full-
   width backdrop+top-divider layer behind it so scrolled content never
-  shows through the side/bottom gutters. The active tab's icon/label just
-  changes color + icon weight (outline → filled) — no fill/pill behind it.
+  shows through the side/bottom gutters. The active tab's icon
+  changes color + weight (outline → filled) and gets a soft tinted pill
+  (`brandTertiary`) behind it. **Icon only, no titles, since 2026-12-23**
+  (the middle-FAB standard above; CalcEI is the reference):
+  - Icons went from 22 to 26, the same size as the + icon in the FAB.
+  - Each tab has a fixed 50 height and the pill fills it. Without a fixed
+    height, removing the title collapses the pill into a thin strip and
+    shrinks the touch target.
+  - The bar has its own fixed 69 height, the same as the titled bars, so it
+    doesn't depend on the 52 FAB.
+  - The title must stay as `accessibilityLabel`: the visible text was the
+    only thing naming the tab for screen readers.
 - **CuanDesk style**: identical frame + backdrop, but the active tab also
   gets a **soft, tab-width tinted pill** behind it (~18% opacity accent
-  color), not a bold/saturated fill — a middle ground between "no pill"
-  (CalcEI) and "bold filled chip."
+  color), not a bold/saturated fill — a middle ground between no pill
+  and a bold filled chip.
 - **Exact bottom-gap formula, confirmed identical in both CalcEI's and
   CuanDesk's real `app/(tabs)/_layout.tsx`**: the floating bar's gap to the
   screen's true bottom edge is
@@ -494,10 +528,9 @@ native tab bar if visual consistency with the other apps matters:
   screenshot (even a real device one) conflates the app's own padding with
   OS chrome (the home-indicator pill itself, visible as a solid dark band
   in iOS screenshots, sits *inside* that same safe area and isn't part of
-  the app's design choice) and reliably overshoots. ByteUR alone uses
-  `Math.max(insets.bottom, 12)` with no iOS halving — a known,
-  already-flagged divergence from the CalcEI/CuanDesk formula above, not a
-  third valid option; don't copy ByteUR's number into a new app.
+  the app's design choice) and reliably overshoots. ByteUR used its own
+  version (floor of 12, no iOS halving) until 2026-12-24; every app now uses
+  this formula.
 - **The top divider is flush with the pill by construction, not by
   tuning a gap value.** Both real `_layout.tsx` files nest the backdrop
   (`position:absolute, inset:0` — i.e. `top:0,left:0,right:0,bottom:0`)
@@ -793,6 +826,10 @@ before any of them actually had enough content to notice:
   locally per screen for the page-header role, leave the shared type's own
   defaults for whichever role actually needs the full size.
 
+**One header height for every screen** (ByteUR, 2026-12-24, seen on a phone).
+A header with a 40dp button was taller than the title-only ones, so the title
+shifted when switching tabs. Share one `minHeight` constant between them.
+
 ## Lock/PIN-entry screen layout
 
 - **Don't use two independent `flex: 1, minHeight: X` spacer `View`s to
@@ -919,6 +956,33 @@ before any of them actually had enough content to notice:
   and the elapsed-time check handles `-1` first (a plain `elapsed > -1` would lock every time).
   That port also moved CalcEI's default from 60 seconds to Immediately, so anyone who never
   picked a timer now unlocks after every trip out of the app, including the camera for a receipt.
+- **The wrong-PIN limit must cover every place that asks for the current
+  PIN, not only the lock screen.** Confirmed real gap, Amankeun,
+  2026-12-23: the lock screen had a lockout, but Change PIN's current-PIN
+  step and the Settings "Use Biometrics" PIN popup used a separate
+  uncounted check, so anyone holding an unlocked phone could guess the PIN
+  there without limit. Current Amankeun shape (typecheck/lint/bundle clean,
+  not device-tested):
+  - 3 wrong tries, then 30 seconds, doubling per further wrong PIN; a
+    correct PIN resets it. The user asked for 3 (it was 5).
+  - One check function that also counts (`unlockWithPin`), one stored
+    counter shared by all places and kept outside the encrypted DB, so an
+    app restart can't reset it.
+  - One hook for the "attempts left" message and countdown
+    (`src/hooks/usePinLockout.ts`). It re-reads the stored wait when the
+    pad opens, because the wait may have started on another screen or
+    before a force-close.
+  - Disable the pad while a PIN is being checked, cleared in a `finally`:
+    backspace + retype during the check otherwise submits twice.
+  - An uncounted "does this equal the PIN" helper is fine only where it
+    can't be used to guess (Amankeun's export passphrase needs 10+
+    characters, so a 6-digit PIN never reaches it).
+  - The attempts-left text needs a singular form ("1 attempt left").
+  - The failed check itself must return the wait it just started. CalcEI's
+    old version (5 tries) only said "wrong PIN" on the locking try, and the
+    countdown appeared after one more entry, which was refused even when
+    correct. Ported to CalcEI 2026-12-23 with the same 3-try rule
+    (`src/auth/pinLockout.ts`, `src/hooks/use-pin-lockout.ts`).
 
 ## Press feedback (scale vs dim)
 
@@ -1063,6 +1127,16 @@ others had an inconsistent one.
   Username & Password screen; don't force a minimum visible spinner
   duration just so every button shows one for cosmetic consistency.
 
+### Touch area of small controls
+
+From ByteUR, 2026-12-24. Sizes measured from code; the fix isn't device-tested.
+
+- Chips, steppers and icon buttons drawn smaller than 48dp need `hitSlop` to
+  reach it. The look doesn't change.
+- A ScrollView clips `hitSlop`. For a horizontal chip row, add vertical padding
+  to the content and the same negative margin to the ScrollView.
+- Leave enough gap between wrapped rows so the touch areas don't overlap.
+
 ## Toggle/switch component styling
 
 House spec, taken from CalcEI's real toggle and applied to Mumet
@@ -1103,6 +1177,42 @@ most complete one; they had not been confirmed on a device when written.
 - **Close first, then run the handler**, so a handler that asks again isn't
   closed by its own popup, and ignore taps once closed so Delete can't run
   twice during the fade-out.
+- **Queue, don't replace.** A background notice (CuanDesk's failed offline
+  sync) can fire while a question is on screen. Showing it immediately loses
+  the question's answer, and a tap meant for one lands on the other. Keep one
+  popup open at a time and show the next after it closes. CuanDesk's store
+  (`src/lib/appAlert.ts`, 2026-12-23) does this; CalcEI's version replaces.
+- **A small app can use a hook instead.** ByteUR
+  (`src/components/confirm-modal.tsx`, 2026-12-23) has a `useConfirmModal()`
+  hook that returns `confirm({...})` and a `modal` element the screen renders.
+  That is enough while only components ask. Move to the
+  imperative host once a plain utility, a background job or an open Modal
+  needs to ask, or the app gets a lock screen.
+- **Look for removals that don't look like a delete button.** Clearing
+  ByteUR's data-limit field and leaving it deleted the saved limit with no
+  question. Ask only when a saved value would be lost: an empty field that
+  was never set, or a new number, saves without a prompt. Cancel must put the
+  old value back in the field, not only skip the save.
+
+## Tap the active tab to scroll to top
+
+Tapping the bottom tab you are already on scrolls that screen to the top.
+
+- The custom tab bar must emit `tabPress` on every tap, the focused tab
+  included, and only skip the navigation.
+- `ScrollView`/`FlatList` screens: `useScrollToTop(ref)` from `expo-router`.
+  On RN 0.88 type a ScrollView ref as `useRef<ScrollViewInstance>(null)`
+  (type exported by `react-native`); `useRef<ScrollView>` fails typecheck.
+- If tab screens share a `Screen` wrapper that owns the ScrollView, call the
+  hook inside the wrapper (Amankeun `src/components/Screen.tsx`).
+- **FlashList v2 needs a wrapper.** The hook calls the ref's `scrollToTop()`
+  with no arguments, so `animated` is never set, unlike the animated scroll
+  a ScrollView gets. Pass a ref whose `scrollToTop` calls
+  `scrollToTop({ animated: true })` (CuanDesk `use-list-scroll-to-top.ts`).
+- A tab with several sections needs the hook on each section's list.
+- Give a tab whose content fits today a `ScrollView` too. It then only
+  scrolls on a small screen or with a large system font, where the content
+  would otherwise be cut off (ByteUR Home, 2026-12-23).
 
 ## Secret/password input (show/hide eye)
 
@@ -1242,6 +1352,11 @@ a gradient."
   tends to get copy-pasted to a second picker in the same app before
   anyone notices (both ByteUR instances were separate, independently
   written components with the identical shape).
+
+**Text dimmed with `opacity` needs the same check** (ByteUR, 2026-12-24).
+Compute the blended color against the background in both themes: body text at
+0.5 passed in dark mode (5.1:1) but failed in light mode (3.5:1); 0.6 passed
+in both.
 
 ## Gradient/color swatch grids — layout gotchas, not just contrast
 
@@ -1575,6 +1690,14 @@ two separate issues of this shape in the same feedback batch:
 
 ## How to use this for a new project
 
+0. Copy the rules that apply into a one-page, pass or fail `ui-standard.md` in
+   the app's plan **before drawing the mockup**, and check every board against
+   it: error, unreachable, loading and empty states, the exit and discard
+   popups, tap areas, and the sibling apps' real code for popups and Settings.
+   Each milestone with screens stays open until its screens pass it on a phone.
+   (2026-12-24: a finished, critiqued mockup still had eight gaps
+   against rules already written here, because the plan only pointed to the
+   long files.)
 1. Pick and wire up the font first (see above) — do this before writing
    any real screen, not as a later pass.
 2. Write the light/dark `Colors` token set with the base/elevated surface
