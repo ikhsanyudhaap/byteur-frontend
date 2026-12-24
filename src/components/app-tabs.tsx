@@ -117,7 +117,7 @@ function FloatingTabBar({ state, emitter, navigateToTab }: any) {
 
   return (
     <View
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom * (Platform.OS === 'ios' ? 0.5 : 1), Spacing.two) }]}
       pointerEvents="box-none">
       <View style={[styles.backdrop, { backgroundColor: colors.background, borderTopColor: colors.border }]} pointerEvents="none" />
       <View
@@ -234,14 +234,15 @@ const styles = StyleSheet.create({
   },
   pill: {
     position: 'absolute',
-    top: 0,
+    // 50 high inside the 51 high tab.
+    top: 0.5,
     left: Spacing.two,
     right: Spacing.two,
-    bottom: 0,
+    bottom: 0.5,
     borderRadius: Spacing.three,
   },
   label: {
-    fontSize: 10,
+    fontSize: 11,
     lineHeight: 13,
   },
   labelFocused: {
