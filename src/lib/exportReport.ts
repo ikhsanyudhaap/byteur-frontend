@@ -45,7 +45,7 @@ function flagLabel(flag: FlagKind, t: (key: string) => string): string {
 // Human-readable (formatBytes), not raw bytes — a column-for-column match
 // with what the screen itself already shows, so an export can't read as
 // disagreeing with the app over the same numbers.
-export function buildUsageReportCsv(rows: PerAppRow[], t: (key: string) => string): string {
+export function buildUsageReportCsv(rows: PerAppRow[], t: (key: string) => string, locale: Locale): string {
   const header = [
     t('perApp.exportColApp'),
     t('perApp.exportColPackage'),
@@ -61,12 +61,12 @@ export function buildUsageReportCsv(rows: PerAppRow[], t: (key: string) => strin
     [
       row.appLabel,
       row.packageName,
-      formatBytes(row.mobileTotalBytes),
-      formatBytes(row.wifiTotalBytes),
-      formatBytes(row.mobileForegroundBytes),
-      formatBytes(row.mobileBackgroundBytes),
-      formatBytes(row.wifiForegroundBytes),
-      formatBytes(row.wifiBackgroundBytes),
+      formatBytes(row.mobileTotalBytes, locale),
+      formatBytes(row.wifiTotalBytes, locale),
+      formatBytes(row.mobileForegroundBytes, locale),
+      formatBytes(row.mobileBackgroundBytes, locale),
+      formatBytes(row.wifiForegroundBytes, locale),
+      formatBytes(row.wifiBackgroundBytes, locale),
       flagLabel(row.flag, t),
     ]
       .map(csvEscape)
@@ -118,12 +118,12 @@ export function buildUsageReportHtml(rows: PerAppRow[], t: (key: string) => stri
       (row) => `<tr>
       <td>${htmlEscape(row.appLabel)}</td>
       <td class="muted">${htmlEscape(row.packageName)}</td>
-      <td class="num">${formatBytes(row.mobileTotalBytes)}</td>
-      <td class="num">${formatBytes(row.wifiTotalBytes)}</td>
-      <td class="num muted">${formatBytes(row.mobileForegroundBytes)}</td>
-      <td class="num muted">${formatBytes(row.mobileBackgroundBytes)}</td>
-      <td class="num muted">${formatBytes(row.wifiForegroundBytes)}</td>
-      <td class="num muted">${formatBytes(row.wifiBackgroundBytes)}</td>
+      <td class="num">${formatBytes(row.mobileTotalBytes, locale)}</td>
+      <td class="num">${formatBytes(row.wifiTotalBytes, locale)}</td>
+      <td class="num muted">${formatBytes(row.mobileForegroundBytes, locale)}</td>
+      <td class="num muted">${formatBytes(row.mobileBackgroundBytes, locale)}</td>
+      <td class="num muted">${formatBytes(row.wifiForegroundBytes, locale)}</td>
+      <td class="num muted">${formatBytes(row.wifiBackgroundBytes, locale)}</td>
       <td>${htmlEscape(flagLabel(row.flag, t))}</td>
     </tr>`,
     )
@@ -144,8 +144,8 @@ export function buildUsageReportHtml(rows: PerAppRow[], t: (key: string) => stri
     </style></head><body>
     <h1>${htmlEscape(t('perApp.exportReport'))}</h1><div class="sub">ByteUR</div>
     <div class="cards">
-      <div class="card"><div class="l">${htmlEscape(t('home.mobileData'))}</div><div class="v">${formatBytes(totalMobile)}</div></div>
-      <div class="card"><div class="l">${htmlEscape(t('home.wifi'))}</div><div class="v">${formatBytes(totalWifi)}</div></div>
+      <div class="card"><div class="l">${htmlEscape(t('home.mobileData'))}</div><div class="v">${formatBytes(totalMobile, locale)}</div></div>
+      <div class="card"><div class="l">${htmlEscape(t('home.wifi'))}</div><div class="v">${formatBytes(totalWifi, locale)}</div></div>
     </div>
     <table><thead><tr>
       <th>${htmlEscape(t('perApp.exportColApp'))}</th>

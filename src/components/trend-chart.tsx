@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useI18n } from '@/i18n/I18nContext';
 import type { TrendPoint } from '@/lib/historyDb';
 import { formatBytes } from '@/utils/formatBytes';
 
@@ -23,6 +24,7 @@ const MIN_BAR_HEIGHT = 2;
 // agnostic split every other shared ByteUR component already follows.
 export function TrendChart({ data, accessibilityLabel }: { data: TrendPoint[]; accessibilityLabel: string }) {
   const { colors, gradientColors } = useAppTheme();
+  const { locale } = useI18n();
   const maxBytes = Math.max(...data.map((d) => d.bytes), 1);
   // Every bar labeled for a 7-day window reads fine; a 30-day window would
   // cram 30 overlapping labels, so only every 5th plus the last day gets one.
@@ -43,7 +45,7 @@ export function TrendChart({ data, accessibilityLabel }: { data: TrendPoint[]; a
             type="small"
             numberOfLines={1}
             style={[styles.maxLabel, { color: colors.textSecondary }]}>
-            {formatBytes(maxBytes)}
+            {formatBytes(maxBytes, locale)}
           </ThemedText>
           <View style={[styles.maxLine, { backgroundColor: colors.border }]} />
         </View>

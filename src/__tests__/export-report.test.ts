@@ -31,7 +31,7 @@ jest.mock('expo-sharing', () => ({ isAvailableAsync: async () => true, shareAsyn
 
 function csvFor(appLabel: string): string {
   const row = { appLabel, packageName: 'com.example', flag: 'none' } as PerAppRow;
-  return buildUsageReportCsv([{ ...row, mobileTotalBytes: 0, wifiTotalBytes: 0, mobileForegroundBytes: 0, mobileBackgroundBytes: 0, wifiForegroundBytes: 0, wifiBackgroundBytes: 0 }], (key) => key).split('\n')[1];
+  return buildUsageReportCsv([{ ...row, mobileTotalBytes: 0, wifiTotalBytes: 0, mobileForegroundBytes: 0, mobileBackgroundBytes: 0, wifiForegroundBytes: 0, wifiBackgroundBytes: 0 }], (key) => key, 'en').split('\n')[1];
 }
 
 beforeEach(() => mockFiles.clear());

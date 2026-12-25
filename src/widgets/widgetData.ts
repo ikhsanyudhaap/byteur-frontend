@@ -44,8 +44,8 @@ export async function getWidgetSnapshot(): Promise<UsageWidgetProps> {
     mobileLabel: translations[locale].home.mobileData,
     mobileShortLabel: translations[locale].home.mobileShort,
     wifiLabel: translations[locale].home.wifi,
-    mobileText: formatBytes(totals.mobileRxBytes + totals.mobileTxBytes),
-    wifiText: formatBytes(totals.wifiRxBytes + totals.wifiTxBytes),
+    mobileText: formatBytes(totals.mobileRxBytes + totals.mobileTxBytes, locale),
+    wifiText: formatBytes(totals.wifiRxBytes + totals.wifiTxBytes, locale),
     gradientColors,
   };
 }

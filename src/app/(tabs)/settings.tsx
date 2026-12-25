@@ -27,7 +27,9 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useDataLimitsSettings } from '@/hooks/useDataLimitsSettings';
 import { CYCLE_START_DAY_MAX, CYCLE_START_DAY_MIN } from '@/lib/billingCycle';
 import { useI18n } from '@/i18n/I18nContext';
+import type { Locale } from '@/i18n/translations';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
+import { localizeDecimal } from '@/utils/formatBytes';
 
 // Decimal, matching formatBytes' own 1000-based convention.
 const GB_BYTES = 1_000_000_000;
@@ -195,6 +197,10 @@ function GradientSwatch({
 // separate on/off switch component just for this one feature. Saves on
 // blur/submit, not on every keystroke, so typing "5" then "0" for "50"
 // doesn't briefly save a 5GB limit mid-type.
+function limitText(bytes: number, locale: Locale): string {
+  return localizeDecimal(String(bytes / GB_BYTES), locale);
+}
+
 function LimitInputRow({
   label,
   valueBytes,
@@ -204,9 +210,9 @@ function LimitInputRow({
   valueBytes: number | null;
   onSave: (bytes: number | null) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { colors } = useAppTheme();
-  const [text, setText] = useState(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
+  const [text, setText] = useState(valueBytes !== null ? limitText(valueBytes, locale) : '');
 
   const { confirm, modal: confirmModal } = useConfirmModal();
 
@@ -222,7 +228,7 @@ function LimitInputRow({
         confirmLabel: t('limits.remove'),
         cancelLabel: t('common.cancel'),
         onConfirm: () => onSave(null),
-        onCancel: () => setText(String(valueBytes / GB_BYTES)),
+        onCancel: () => setText(limitText(valueBytes, locale)),
       });
       return;
     }
@@ -234,7 +240,7 @@ function LimitInputRow({
       // instead of silently deleting a configured limit (confirmed real
       // bug: this used to treat any unparseable text the same as an
       // intentional clear).
-      setText(valueBytes !== null ? String(valueBytes / GB_BYTES) : '');
+      setText(valueBytes !== null ? limitText(valueBytes, locale) : '');
       return;
     }
     onSave(Math.round(parsed * GB_BYTES));
@@ -392,13 +398,13 @@ export default function SettingsScreen() {
 
           <SectionCard accentColor={accentColor}>
             <LimitInputRow
-              key={`mobile-${mobileLimitBytes}`}
+              key={`mobile-${mobileLimitBytes}-${locale}`}
               label={t('limits.mobileLimit')}
               valueBytes={mobileLimitBytes}
               onSave={saveMobileLimit}
             />
             <LimitInputRow
-              key={`wifi-${wifiLimitBytes}`}
+              key={`wifi-${wifiLimitBytes}-${locale}`}
               label={t('limits.wifiLimit')}
               valueBytes={wifiLimitBytes}
               onSave={saveWifiLimit}

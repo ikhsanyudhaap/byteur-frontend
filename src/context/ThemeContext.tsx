@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 
 import {
@@ -36,6 +36,12 @@ type ThemeContextValue = {
   gradientColors: readonly [string, string];
 };
 
+// Android's own dialogs (the date picker) follow the app's native night mode,
+// not this context, so the preference has to be passed on.
+function applyNativeScheme(preference: ColorSchemePreference) {
+  Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
+}
+
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
@@ -58,6 +64,9 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         storedPreference === 'system'
       ) {
         setColorSchemePreferenceState(storedPreference);
+        applyNativeScheme(storedPreference);
+      } else {
+        applyNativeScheme('light');
       }
       if (storedVariant && storedVariant in GradientVariants) {
         setGradientVariantState(storedVariant as GradientVariantKey);
@@ -67,6 +76,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   const setColorSchemePreference = (preference: ColorSchemePreference) => {
     setColorSchemePreferenceState(preference);
+    applyNativeScheme(preference);
     AsyncStorage.setItem(COLOR_SCHEME_KEY, preference);
   };
 

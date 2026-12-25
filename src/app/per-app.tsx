@@ -187,7 +187,7 @@ const AppRow = memo(function AppRow({
   flaggedBg: string;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const badgeText = flagBadgeText(app.flag, t);
   // Name alone left a screen-reader user with no way to hear the New tag,
   // flag state, permissions, or usage total that sighted users see on the
@@ -205,7 +205,7 @@ const AppRow = memo(function AppRow({
     badgeText,
     app.permissions.length > 0 ? app.permissions.map((p) => permissionLabel(p, t)).join(', ') : null,
     percentileText,
-    formatBytes(app.totalBytes),
+    formatBytes(app.totalBytes, locale),
   ]
     .filter(Boolean)
     .join(', ');
@@ -269,7 +269,7 @@ const AppRow = memo(function AppRow({
             {t('home.mobileData')}
           </ThemedText>
           <ThemedText type="small" style={styles.statValue}>
-            {formatBytes(app.mobileTotalBytes)}
+            {formatBytes(app.mobileTotalBytes, locale)}
           </ThemedText>
         </View>
         {/* The badge (or lack of one) is driven entirely by the background
@@ -284,7 +284,7 @@ const AppRow = memo(function AppRow({
             {t('perApp.foreground')}
           </ThemedText>
           <ThemedText type="small" style={[styles.statValue, styles.backgroundStatText]}>
-            {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes)}
+            {formatBytes(app.mobileForegroundBytes + app.wifiForegroundBytes, locale)}
           </ThemedText>
         </View>
       </View>
@@ -294,7 +294,7 @@ const AppRow = memo(function AppRow({
             {t('home.wifi')}
           </ThemedText>
           <ThemedText type="small" style={styles.statValue}>
-            {formatBytes(app.wifiTotalBytes)}
+            {formatBytes(app.wifiTotalBytes, locale)}
           </ThemedText>
         </View>
         <View style={styles.statCell}>
@@ -302,7 +302,7 @@ const AppRow = memo(function AppRow({
             {t('perApp.background')}
           </ThemedText>
           <ThemedText type="small" style={[styles.statValue, styles.backgroundStatText]}>
-            {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes)}
+            {formatBytes(app.mobileBackgroundBytes + app.wifiBackgroundBytes, locale)}
           </ThemedText>
         </View>
       </View>

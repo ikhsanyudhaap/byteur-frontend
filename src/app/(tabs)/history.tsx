@@ -693,7 +693,7 @@ function ExportMenu({
       const rows = await fetchPerAppUsage(db, periodToParams(period));
       const fileName = buildExportFileName(t('perApp.exportFileWord'), fileSegment);
       if (kind === 'csv') {
-        const csv = buildUsageReportCsv(rows, t);
+        const csv = buildUsageReportCsv(rows, t, locale);
         await shareUsageReportCsv(csv, t('perApp.exportDialogTitle'), fileName);
       } else {
         const html = buildUsageReportHtml(rows, t, locale);
@@ -1070,11 +1070,11 @@ export default function HistoryScreen() {
                 </View>
                 <TrendChart
                   data={trendPoints}
-                  accessibilityLabel={`${t(trendWindow === 7 ? 'history.trendSummary7' : 'history.trendSummary30')}, ${formatBytes(trendTotalBytes)}`}
+                  accessibilityLabel={`${t(trendWindow === 7 ? 'history.trendSummary7' : 'history.trendSummary30')}, ${formatBytes(trendTotalBytes, locale)}`}
                 />
                 <ThemedText type="small" style={[styles.trendSummary, { color: colors.textSecondary }]}>
                   {t(trendWindow === 7 ? 'history.trendSummary7' : 'history.trendSummary30')}:{' '}
-                  {formatBytes(trendTotalBytes)}
+                  {formatBytes(trendTotalBytes, locale)}
                 </ThemedText>
               </View>
             </>

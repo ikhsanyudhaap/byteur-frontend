@@ -72,8 +72,8 @@ export async function checkDigest(): Promise<void> {
   const t = translations[locale].digest;
   const title = frequency === 'daily' ? t.dailyTitle : t.weeklyTitle;
   const body = topApp
-    ? `${t.totalPrefix} ${formatBytes(totalBytes)}\n${t.topAppPrefix} ${topApp.appLabel} (${formatBytes(topApp.backgroundBytes)})`
-    : `${t.totalPrefix} ${formatBytes(totalBytes)}\n${t.noTopApp}`;
+    ? `${t.totalPrefix} ${formatBytes(totalBytes, locale)}\n${t.topAppPrefix} ${topApp.appLabel} (${formatBytes(topApp.backgroundBytes, locale)})`
+    : `${t.totalPrefix} ${formatBytes(totalBytes, locale)}\n${t.noTopApp}`;
 
   await sendDigestNotification(title, body);
   await AsyncStorage.setItem(LAST_DIGEST_SENT_KEY, formatDate(now));

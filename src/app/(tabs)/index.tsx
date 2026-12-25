@@ -57,7 +57,7 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
   const { colors, gradientColors } = useAppTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { hasAccess, totals, openUsageAccessSettings } = useNetworkUsage();
   const exitConfirmModal = useExitConfirmation();
   const db = useSQLiteContext();
@@ -152,7 +152,7 @@ export default function HomeScreen() {
                 <ThemedText type="small" themeColor="textSecondary" style={styles.dailyAverageCaption}>
                   {t('home.dailyAveragePrefix')}
                   {completedDays.length}
-                  {t('home.dailyAverageSuffix')}: {formatBytes(dailyAverageBytes)}
+                  {t('home.dailyAverageSuffix')}: {formatBytes(dailyAverageBytes, locale)}
                 </ThemedText>
               )}
               <PressScale

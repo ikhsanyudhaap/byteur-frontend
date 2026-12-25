@@ -1,3 +1,9 @@
+import type { Locale } from '@/i18n/translations';
+
+export function localizeDecimal(value: string, locale: Locale): string {
+  return locale === 'id' ? value.replace('.', ',') : value;
+}
+
 // Decimal (1000-based) rollover, not binary (1024-based) — rolls over to
 // the next unit at rounder, shorter numbers (1000 MB → "1.0 GB" instead of
 // sitting at "1000.0 MB" until the technically-correct-but-less-intuitive
@@ -6,7 +12,11 @@
 // fixed-size `value` column — a longer string there eats into the row's
 // available width for its sibling label, same class of squeeze already
 // fixed once this session).
-export function formatBytes(bytes: number): string {
+//
+// `locale` is required so no caller can forget it: Indonesian writes decimals
+// with a comma ("1,8 GB"). Replaced by hand rather than with Intl because the
+// widget and background task run this too, and one decimal is all it needs.
+export function formatBytes(bytes: number, locale: Locale): string {
   if (bytes <= 0) return '0 MB';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1000)), units.length - 1);
@@ -21,5 +31,5 @@ export function formatBytes(bytes: number): string {
     decimals = 1;
     value = Number((bytes / 1000 ** exponent).toFixed(decimals));
   }
-  return `${value.toFixed(decimals)} ${units[exponent]}`;
+  return `${localizeDecimal(value.toFixed(decimals), locale)} ${units[exponent]}`;
 }

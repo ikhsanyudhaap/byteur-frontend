@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { CardShadow, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useI18n } from '@/i18n/I18nContext';
 import { mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
 
@@ -22,6 +23,7 @@ export function UsageRow({
   accentColor: string;
 }) {
   const { colors } = useAppTheme();
+  const { locale } = useI18n();
   // `accentColor` is darkened for white-text-on-gradient use (the hero
   // card, the selected day-chip fill) — correct for the decorative stripe
   // below, which is just a solid bar with nothing drawn over it, but wrong
@@ -50,7 +52,7 @@ export function UsageRow({
             <ThemedText type="smallBold">{label}</ThemedText>
           </View>
           <ThemedText type="title" style={styles.usageValue}>
-            {formatBytes(rxBytes + txBytes)}
+            {formatBytes(rxBytes + txBytes, locale)}
           </ThemedText>
         </View>
       </ThemedView>
