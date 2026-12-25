@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Localization from 'expo-localization';
 import {
   createContext,
   type PropsWithChildren,
@@ -9,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { LOCALE_KEY } from '@/constants/storageKeys';
+import { detectDeviceLocale } from '@/lib/locale';
 import { refreshAllWidgets } from '@/widgets/refreshWidgets';
 
 import { type Locale, translations } from './translations';
@@ -29,11 +29,6 @@ type I18nContextValue = {
 };
 
 const I18nContext = createContext<I18nContextValue | undefined>(undefined);
-
-function detectDeviceLocale(): Locale {
-  const deviceLanguageCode = Localization.getLocales()[0]?.languageCode;
-  return deviceLanguageCode === 'id' ? 'id' : 'en';
-}
 
 export function I18nProvider({ children }: PropsWithChildren) {
   const [locale, setLocaleState] = useState<Locale>(detectDeviceLocale);

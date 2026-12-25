@@ -4,9 +4,9 @@ import { GradientVariants, type GradientVariantKey } from '@/constants/theme';
 import {
   DEFAULT_GRADIENT_VARIANT,
   GRADIENT_VARIANT_KEY,
-  LOCALE_KEY,
 } from '@/constants/storageKeys';
-import { type Locale, translations } from '@/i18n/translations';
+import { translations } from '@/i18n/translations';
+import { getLocale } from '@/lib/locale';
 import NetworkUsageReader from '@/modules/network-usage-reader';
 import { darkenForContrast } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
@@ -18,16 +18,15 @@ import type { UsageWidgetProps } from './UsageWidget';
 // and language are read directly from the same AsyncStorage keys the real
 // providers persist to, rather than duplicating default/fallback logic.
 export async function getWidgetSnapshot(): Promise<UsageWidgetProps> {
-  const [storedVariant, storedLocale] = await Promise.all([
+  const [storedVariant, locale] = await Promise.all([
     AsyncStorage.getItem(GRADIENT_VARIANT_KEY),
-    AsyncStorage.getItem(LOCALE_KEY),
+    getLocale(),
   ]);
 
   const variant: GradientVariantKey =
     storedVariant && storedVariant in GradientVariants
       ? (storedVariant as GradientVariantKey)
       : DEFAULT_GRADIENT_VARIANT;
-  const locale: Locale = storedLocale === 'id' ? 'id' : 'en';
 
   // Same darkened pair Home/History use for white text over the gradient —
   // the widget always renders white text, so it needs the same guarantee.

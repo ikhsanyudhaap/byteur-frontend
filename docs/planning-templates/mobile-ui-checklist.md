@@ -43,7 +43,7 @@ actually rendering and looking at the result before calling work done.
 - Keep button/CTA labels short, one action verb, no "X & Y" concatenation — check length in every supported language.
 - Sort any type/category picker or management list alphabetically by the TRANSLATED label at render time, never insertion/seed order — exception: a feature that gives the user manual reorder control, where alphabetical is only the default/backfill; this also applies to hardcoded static feature/perk lists shown to the user.
 - Render a logomark/icon under ~150px as inline SVG/vector, never raster — large/full-bleed surfaces (splash, banners) are fine as baked PNG.
-- Make every place the logo/brand mark appears match the canonical app icon's background, shape, and icon color — regenerate every derived asset from one canonical source, set an explicit monochromeImage for Android 13+ icon theming, and verify on a real device rather than assuming the source PNG is enough.
+- Make every place the logo/brand mark appears match the canonical app icon's background, shape, and icon color — regenerate every derived asset from one canonical source, set an explicit monochromeImage for Android 13+ icon theming, and verify on a real device rather than assuming the source PNG is enough. Exception: in an app with a theme color picker, the logo tile on the app's own screens follows the picked color.
 - Give any status conveyed by color a second cue (icon, text, position) — never color alone.
 - Use one consistent color for a given semantic action app-wide — a deliberate deviation should be a recorded decision, not silent drift.
 - Run an alignment/spacing pass before shipping any visual refresh.
@@ -119,7 +119,7 @@ sub-structure in the source — the real section is one flat list):
 *Icon/asset viewBox, padding & brand consistency*
 - Don't reuse a different icon's viewBox/padding by copy-paste across contexts — only an Android adaptive launcher icon needs the ~33-40% safe-zone padding; notification icons, iOS app icons, favicons, shortcut icons, and in-app logomark components all display the full canvas and go visibly undersized if padded the same way.
 - Measure a glyph's real bounding-box-to-canvas ratio before trusting any inherited viewBox, especially for a reusable logomark component where the bug breaks every call site's `size` contract, not just one asset.
-- Verify a brand mark used anywhere in the app's own UI ignores both the dark/light theme axis and the user's own accent-color pick — use real fixed app-icon colors, never the ordinary icon-chip tint convention.
+- Verify the logo inside the app is always a white mark on a solid tile, never the ordinary icon-chip tint. The tile doesn't change between light and dark mode; in an app with a theme color picker it follows the picked color (user's decision, 2026-12-25), otherwise it stays the app icon's color.
 - Treat a semantic/identity color (a media-kind badge, a status chip) as a fixed hue sourced from a separate palette, never the user's selectable theme accent — only chrome elements (buttons, active-tab tint) should follow the accent.
 
 *Modals, keyboards & cross-window coordinates*
@@ -3539,9 +3539,8 @@ distinct:
   exact purpose (video/audio badge hues), not meant to double as the live theme accent. The
   distinction that matters: a UI *chrome* element (buttons, active-tab tint, selection indicators)
   SHOULD follow the user's theme choice; a semantic *identity* marker (what kind of thing this
-  is) should not, the same way a real brand logo doesn't re-theme with a user's accent pick either
-  (a related, separately-confirmed case the same day — see this file's own brand-logo entries
-  elsewhere, or [[project_mumet_app]]'s own write-up). When adding any color-coded badge/marker to
+  is) should not. The in-app logo's tile is not such a marker: since 2026-12-25 it follows the
+  picked color, see "Dark-mode accent brightening" in `ui-foundation-checklist.md`. When adding any color-coded badge/marker to
   an app that also has a selectable accent system, decide explicitly which category it is before
   wiring the color, and if it's semantic, source it from the same fixed palette the selectable
   accent itself is drawn from (so the hue stays in-family) rather than the live `accent` value.

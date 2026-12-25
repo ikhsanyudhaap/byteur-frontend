@@ -46,7 +46,7 @@ documented* mistake; it can't catch something nobody has looked at yet.
 
 **Dark-mode accent & badge-icon tokens** — [§](#dark-mode-accent--badge-icon-tokens)
 - A badge background + its foreground icon/text need their own dedicated token pair — never background-token + "whatever the main accent is."
-- Keep one FIXED brand constant for large/bold surfaces (hero panels, brand marks); let only small accents brighten for dark-mode contrast. Extends to multi-preset accent systems too — verify a brand mark ignores BOTH the dark/light axis and the user's own accent-color pick, independently.
+- Keep one FIXED brand constant for large/bold surfaces (hero panels, brand marks); let only small accents brighten for dark-mode contrast. In an app with a theme color picker, the in-app logo's background follows the picked color instead and the logo stays white (user's decision, 2026-12-25): use the picked color's light-mode shade in dark mode too, and compute white-on-tile contrast for every preset (3:1 or more).
 - Grep for hardcoded pre-dark-mode pastel tints (`"#F.....") and convert them to theme-reactive.
 - QR/barcode module colors must stay pinned to literal black/white, never theme-reactive, if their background is also fixed.
 - A "light accent" button needs its own dimmed dark-mode variant, not the same white reused from light mode.
@@ -177,7 +177,7 @@ documented* mistake; it can't catch something nobody has looked at yet.
 - Once real screenshots are uploaded, fetch and actually view each one before writing copy — don't assume a slot's filename/label matches its real content.
 - A translated headline split across fixed `<br>` lines can silently wrap one line longer in another language — compare multi-line headlines across languages before calling a batch done.
 - A pictogram needs its one or two truly distinguishing features (e.g. a key's teeth, not just ring+line) — verify it doesn't read as a similar, adjacent object instead.
-- A brand mark wired into the app's own UI (not just exported as the app icon) still uses real app-icon colors (solid bg + white mark) — never blended into the ordinary icon-chip tint convention.
+- A brand mark wired into the app's own UI (not just exported as the app icon) still gets the app-icon treatment (solid bg + white mark) — never blended into the ordinary icon-chip tint convention. With a theme color picker, that solid bg is the picked color.
 - An in-app brand-mark tile isn't subject to adaptive-icon safe-zone cropping — fill ~60–65% of the tile, not the ~45% correct for an exported icon asset.
 - Never use the brand mark as the glyph for an ordinary tappable action icon, even one that depicts the same object — use a plain universal icon; reserve the brand mark for places that exist to show the brand.
 
@@ -434,24 +434,22 @@ the full blow-by-blow). These recur across apps, not just CuanDesk.
   it. If asked to extend "same color everywhere" further, re-verify
   contrast for the smallest/dimmest context it would touch first — that's
   where it breaks.
-  **Extends to a user-selectable multi-preset accent system too, not just
-  light/dark — confirmed on Mumet (2026-12-14, `BrandColor`/`BrandOnColor`):**
-  an app whose Settings screen lets the user pick from several accent
-  presets (not just light/dark) has a SECOND axis the brand mark must stay
-  fixed against. Caught after Home's logo tile and Settings' About row were
-  built correctly-styled (solid bg + white mark, right shape/proportion —
-  passed every earlier check) but still wired to the live `accent`/
-  `onAccent`, so picking e.g. Yellow in Settings silently recolored the
-  Mumet logo itself to yellow too — a real bug that slipped past 7+ rounds
-  of iteration on that exact tile because every check that round was about
-  size/proportion/placement, never "does this still ignore the user's
-  theme pick." The user caught it only once they deliberately changed
-  Theme Color and looked again. **When an app has both dark/light AND a
-  selectable accent-color system, a brand-mark fixed constant must be
-  verified against both axes independently — switch the live accent to a
-  non-default preset AND dark mode, separately, and re-screenshot every
-  surface the brand mark appears on, not just the one it was just edited
-  on.**
+  **In an app with a theme color picker, the in-app logo follows the pick
+  (user's decision, 2026-12-25; it reverses the 2026-12-14 rule that the logo
+  ignores the picked color).** A fixed blue Mumet logo looked off next to
+  buttons, stripes and a tab bar in another color.
+  - Only the tile's background follows; the logo itself stays white.
+  - Use the picked color's light-mode shade in both light and dark mode. White
+    on the bright dark-mode shades is only 1.3-2.8:1 (computed for Mumet's 8
+    presets), against 4.6:1 or more on the light-mode ones.
+  - A pale preset needs its own deeper tile color: Mumet's yellow `#EAB308`
+    gives 1.9:1, so its tile uses `#B7860B` (3.3:1). Keep a unit test that
+    checks every preset for 3:1.
+  - What can't follow stays in the app's own brand color: launcher icon,
+    splash, and a crash screen drawn outside the theme provider.
+  - An app without a picker (CalcEI, CuanDesk) keeps the fixed brand constant.
+  - Check on a phone with a non-default color in light AND dark mode, on every
+    screen that shows the logo.
 - **Sweep for hardcoded pre-dark-mode tint colors explicitly** — don't
   assume "not a `colors.X` token" means intentional. Status/tint
   backgrounds (light pink error boxes, light green success boxes, light
