@@ -488,7 +488,13 @@ export default function SettingsScreen() {
 
           <SectionCard accentColor={accentColor}>
             <View style={styles.aboutRow}>
-              <LogoMark size={36} color={mixTowardText(accentColor, colors.text)} />
+              <LinearGradient
+                colors={[accentColor, darkenForContrast(gradientColors[1])]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.aboutTile}>
+                <LogoMark size={30} />
+              </LinearGradient>
               <View>
                 <ThemedText type="smallBold">ByteUR</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -624,6 +630,15 @@ const styles = StyleSheet.create({
   },
   swatchLabel: {
     textAlign: 'center',
+  },
+  // The logo on the picked gradient, darkened like Home's hero card so the white mark stays
+  // readable on every theme.
+  aboutTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   aboutRow: {
     flexDirection: 'row',
