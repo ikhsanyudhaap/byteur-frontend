@@ -30,6 +30,7 @@ export function useExitConfirmation() {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         Haptics.selectionAsync();
         confirm({
+          icon: 'exit-outline',
           title: t('common.exitAppTitle'),
           body: t('common.exitAppBody'),
           confirmLabel: t('common.exit'),

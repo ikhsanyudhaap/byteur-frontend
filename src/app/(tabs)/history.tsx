@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useConfirmModal } from '@/components/confirm-modal';
+import { PopupTitle } from '@/components/popup-title';
 import { PressDim } from '@/components/press-dim';
 import { PressScale } from '@/components/press-scale';
 import { Bone, SkeletonPulse } from '@/components/skeleton';
@@ -376,9 +377,9 @@ function MonthPickerPopup({
           accessibilityRole="button"
           style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
           onPress={(e) => e.stopPropagation()}>
-          <ThemedText type="smallBold" style={styles.popupTitle}>
+          <PopupTitle icon="calendar-number-outline" style={styles.popupTitle}>
             {t('history.selectMonth')}
-          </ThemedText>
+          </PopupTitle>
           <View style={styles.yearNavRow}>
             <PressDim
               onPress={() => {
@@ -481,9 +482,9 @@ function ChoicePopup<K extends string>({
           accessibilityRole="button"
           style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
           onPress={(e) => e.stopPropagation()}>
-          <ThemedText type="smallBold" style={styles.popupTitle}>
+          <PopupTitle icon="calendar-outline" style={styles.popupTitle}>
             {title}
-          </ThemedText>
+          </PopupTitle>
           {options.map((opt) => {
             const active = opt.key === value;
             return (
@@ -577,6 +578,7 @@ function DateRangePopup({
       return;
     }
     confirm({
+      icon: 'warning-outline',
       title: t('common.discardTitle'),
       body: t('common.discardBody'),
       confirmLabel: t('common.discard'),
@@ -593,9 +595,9 @@ function DateRangePopup({
           accessibilityRole="button"
           style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
           onPress={(e) => e.stopPropagation()}>
-          <ThemedText type="smallBold" style={styles.popupTitle}>
+          <PopupTitle icon="calendar-clear-outline" style={styles.popupTitle}>
             {t('history.customRange')}
-          </ThemedText>
+          </PopupTitle>
           <PressDim
             onPress={() => openField(draftFrom, setDraftFrom)}
             accessibilityRole="button"
@@ -734,6 +736,7 @@ function ExportMenu({
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       confirm({
+        icon: 'alert-circle-outline',
         title: t('perApp.exportFailedTitle'),
         body: t('perApp.exportFailedBody'),
         confirmLabel: t('common.ok'),
@@ -788,9 +791,9 @@ function ExportMenu({
             style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
             onPress={(e) => e.stopPropagation()}>
             <View style={styles.exportHeader}>
-              <ThemedText type="smallBold" style={styles.exportHeaderTitle} numberOfLines={1}>
+              <PopupTitle icon="download-outline" style={styles.exportHeaderTitle} numberOfLines={1}>
                 {t('history.exportTitle')} · {periodLabel}
-              </ThemedText>
+              </PopupTitle>
               <PressDim
                 onPress={() => !exporting && setOpen(false)}
                 accessibilityRole="button"

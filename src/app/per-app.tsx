@@ -5,6 +5,7 @@ import { memo, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PopupTitle } from '@/components/popup-title';
 import { PressDim } from '@/components/press-dim';
 import { Bone, SkeletonPulse } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
@@ -129,9 +130,9 @@ function SortMenu({
             accessibilityRole="button"
             style={[styles.sortCard, { backgroundColor: colors.backgroundElement }]}
             onPress={(e) => e.stopPropagation()}>
-            <ThemedText type="smallBold" style={styles.sortTitle}>
+            <PopupTitle icon="swap-vertical-outline" style={styles.sortTitle}>
               {t('perApp.sortBy')}
-            </ThemedText>
+            </PopupTitle>
             {options.map((opt) => {
               const active = opt.key === mode;
               return (

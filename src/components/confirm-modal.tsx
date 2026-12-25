@@ -1,7 +1,9 @@
+import type { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 
+import { PopupTitle } from '@/components/popup-title';
 import { PressDim } from '@/components/press-dim';
 import { ThemedText } from '@/components/themed-text';
 import { CardShadow, Spacing } from '@/constants/theme';
@@ -11,6 +13,7 @@ import { darkenForContrast } from '@/utils/color';
 const DANGER = '#DC2626';
 
 type ConfirmRequest = {
+  icon: keyof typeof Ionicons.glyphMap;
   title: string;
   body: string;
   confirmLabel: string;
@@ -56,9 +59,9 @@ export function useConfirmModal() {
           role="alertdialog"
           accessibilityLabel={request.title}
           style={[styles.dialog, { backgroundColor: colors.backgroundElement }]}>
-          <ThemedText type="smallBold" style={styles.title}>
+          <PopupTitle icon={request.icon} iconColor={request.tone === 'accent' ? undefined : DANGER}>
             {request.title}
-          </ThemedText>
+          </PopupTitle>
           <ThemedText type="small" themeColor="textSecondary">
             {request.body}
           </ThemedText>
@@ -103,10 +106,6 @@ const styles = StyleSheet.create({
     maxWidth: 300,
     gap: Spacing.two,
     ...CardShadow,
-  },
-  title: {
-    fontSize: 16,
-    lineHeight: 22,
   },
   actions: {
     gap: Spacing.two,

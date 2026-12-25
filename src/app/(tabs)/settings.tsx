@@ -223,6 +223,7 @@ function LimitInputRow({
       // Cancel puts the saved value back. Nothing saved means nothing to clear.
       if (valueBytes === null) return;
       confirm({
+        icon: 'trash-outline',
         title: t('limits.removeTitle'),
         body: t('limits.removeBody'),
         confirmLabel: t('limits.remove'),
