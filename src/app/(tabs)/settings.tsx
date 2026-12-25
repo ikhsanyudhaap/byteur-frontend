@@ -11,6 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useConfirmModal } from '@/components/confirm-modal';
 import { LogoMark } from '@/components/logo-mark';
 import { PressDim } from '@/components/press-dim';
+import { TabHeader } from '@/components/tab-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -19,7 +20,6 @@ import {
   Colors,
   type GradientVariantKey,
   GradientVariants,
-  HeaderMinHeight,
   MaxContentWidth,
   Spacing,
 } from '@/constants/theme';
@@ -315,7 +315,6 @@ export default function SettingsScreen() {
     gradientVariant,
     setGradientVariant,
     gradientColors,
-    colors,
   } = useAppTheme();
   const { locale, setLocale, t } = useI18n();
   const accentColor = darkenForContrast(gradientColors[0]);
@@ -335,11 +334,7 @@ export default function SettingsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <ThemedText type="title" style={styles.title}>
-            {t('settings.title')}
-          </ThemedText>
-        </View>
+        <TabHeader title={t('settings.title')} icon="settings-outline" />
 
         <ScrollView
           ref={scrollRef}
@@ -527,24 +522,6 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     width: '100%',
-  },
-  header: {
-    minHeight: HeaderMinHeight,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.three,
-    borderBottomWidth: 1,
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  title: {
-    // Was the same 48px/ExtraBold size as the hero's live-usage figure —
-    // fine for a one-off splash, too large now that this is a sticky
-    // header pinned above the scroll permanently.
-    fontSize: 28,
-    lineHeight: 34,
   },
   groupLabel: {
     marginTop: Spacing.one,

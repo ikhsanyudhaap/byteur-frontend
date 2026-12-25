@@ -23,21 +23,24 @@ export function renderUsageWidget(widgetName: string, snapshot: UsageWidgetProps
 }
 
 // Shared by every widget-refresh trigger site (theme change, language
-// change, Home losing focus) so they don't each duplicate the same
+// change, Home or History losing focus or the app being left, the background
+// check) so they don't each duplicate the same
 // loop-over-widget-names logic — fetches the snapshot once and reuses it
 // for all three providers, since the same data applies to all of them at
 // once.
 export async function refreshAllWidgets() {
   const snapshot = await getWidgetSnapshot();
-  for (const widgetName of WIDGET_NAMES) {
-    requestWidgetUpdate({
-      widgetName,
-      renderWidget: async (widgetInfo) =>
-        renderUsageWidget(widgetName, {
-          ...snapshot,
-          width: widgetInfo.width,
-          height: widgetInfo.height,
-        }),
-    });
-  }
+  await Promise.all(
+    WIDGET_NAMES.map((widgetName) =>
+      requestWidgetUpdate({
+        widgetName,
+        renderWidget: async (widgetInfo) =>
+          renderUsageWidget(widgetName, {
+            ...snapshot,
+            width: widgetInfo.width,
+            height: widgetInfo.height,
+          }),
+      }),
+    ),
+  );
 }

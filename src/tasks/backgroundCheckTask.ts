@@ -14,6 +14,7 @@ import { checkAllDataLimits, getDataLimits, shouldRunBackgroundTask } from '@/li
 import { checkDigest } from '@/lib/digest';
 import { HISTORY_DB_NAME, migrateHistoryDb } from '@/lib/historyDb';
 import { registerNotificationHandler } from '@/lib/notifications';
+import { refreshAllWidgets } from '@/widgets/refreshWidgets';
 
 export const BACKGROUND_CHECK_TASK = 'byteur-background-check';
 
@@ -43,6 +44,7 @@ TaskManager.defineTask(BACKGROUND_CHECK_TASK, async () => {
     await migrateHistoryDb(db);
     await checkAllDataLimits(db);
     await checkDigest();
+    await refreshAllWidgets();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;

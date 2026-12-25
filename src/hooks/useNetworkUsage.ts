@@ -51,6 +51,10 @@ export function useNetworkUsage() {
         }
       };
 
+      const pushToWidgets = () => {
+        if (NetworkUsageReader.hasUsageAccess()) refreshAllWidgets();
+      };
+
       recheckAccess();
 
       // `useFocusEffect` only fires on an in-app route/tab change — it does
@@ -66,6 +70,8 @@ export function useNetworkUsage() {
       // whenever a different tab is active.
       const subscription = AppState.addEventListener('change', (state) => {
         if (state === 'active') recheckAccess();
+        // Leaving the app doesn't blur the tab, so the cleanup below doesn't run.
+        else if (state === 'background') pushToWidgets();
       });
 
       return () => {
@@ -78,9 +84,7 @@ export function useNetworkUsage() {
         // catches up to the latest number the moment you leave Home,
         // rather than only whenever that 30-minute timer next fires.
         // Covers all three widget sizes, not just one.
-        if (NetworkUsageReader.hasUsageAccess()) {
-          refreshAllWidgets();
-        }
+        pushToWidgets();
       };
     }, [clearPolling]),
   );

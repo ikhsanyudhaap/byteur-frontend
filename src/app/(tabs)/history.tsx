@@ -19,11 +19,12 @@ import { useConfirmModal } from '@/components/confirm-modal';
 import { PressDim } from '@/components/press-dim';
 import { PressScale } from '@/components/press-scale';
 import { Bone, SkeletonPulse } from '@/components/skeleton';
+import { TabHeader } from '@/components/tab-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrendChart } from '@/components/trend-chart';
 import { UsageRow } from '@/components/usage-row';
-import { BottomTabInset, CardShadow, HeaderMinHeight, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, CardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useDeviceUsageTrend } from '@/hooks/useDeviceUsageTrend';
 import { useMonthTotals } from '@/hooks/useMonthTotals';
@@ -927,20 +928,21 @@ export default function HistoryScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <ThemedText type="title" style={[styles.title, styles.titleFlex]}>
-            {t('history.title')}
-          </ThemedText>
-          <ExportMenu
-            period={currentPeriod}
-            periodLabel={currentPeriodLabel}
-            fileSegment={currentPeriodFileSegment}
-            disabled={!hasAccess || !currentPeriod}
-            locale={locale}
-            colors={colors}
-            t={t}
-          />
-        </View>
+        <TabHeader
+          title={t('history.title')}
+          icon="time-outline"
+          right={
+            <ExportMenu
+              period={currentPeriod}
+              periodLabel={currentPeriodLabel}
+              fileSegment={currentPeriodFileSegment}
+              disabled={!hasAccess || !currentPeriod}
+              locale={locale}
+              colors={colors}
+              t={t}
+            />
+          }
+        />
 
         <ScrollView
           ref={scrollRef}
@@ -1118,26 +1120,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   safeArea: {
-    flex: 1,
-  },
-  header: {
-    minHeight: HeaderMinHeight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.three,
-    borderBottomWidth: 1,
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  title: {
-    fontSize: 28,
-    lineHeight: 34,
-  },
-  titleFlex: {
     flex: 1,
   },
   exportTrigger: {
