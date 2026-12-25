@@ -2,10 +2,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { memo, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressDim } from '@/components/press-dim';
+import { Bone, SkeletonPulse } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, HeaderMinHeight, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -311,6 +312,46 @@ const AppRow = memo(function AppRow({
   );
 });
 
+// Enough rows to fill a tall phone; the container clips the rest.
+const SKELETON_ROWS = Array.from({ length: 12 }, (_, i) => i);
+
+/** Same sizes as the search row and AppRow, so nothing moves when the list replaces it. */
+function PerAppSkeleton() {
+  const { colors } = useAppTheme();
+  const { t } = useI18n();
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      style={styles.skeleton}>
+      <View style={[styles.searchRow, { borderBottomColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]} />
+        <View style={[styles.sortTrigger, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]} />
+      </View>
+      <SkeletonPulse style={styles.skeletonList}>
+        {SKELETON_ROWS.map((row) => (
+          <View key={row} style={styles.row}>
+            <View style={styles.skeletonName}>
+              <Bone style={{ width: row % 2 === 0 ? '45%' : '32%' }} />
+            </View>
+            {[0, 1].map((line) => (
+              <View key={line} style={[styles.statsRow, styles.skeletonStats]}>
+                {[0, 1].map((cell) => (
+                  <View key={cell} style={styles.statCell}>
+                    <Bone style={[styles.skeletonStat, { width: '42%' }]} />
+                    <Bone style={[styles.skeletonStat, { width: '32%' }]} />
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        ))}
+      </SkeletonPulse>
+    </View>
+  );
+}
+
 export default function PerAppScreen() {
   const { date, month, from, to } = useLocalSearchParams<{
     date?: string;
@@ -361,9 +402,7 @@ export default function PerAppScreen() {
         </View>
 
         {loading || !transitionDone ? (
-          <View style={styles.centerFill}>
-            <ActivityIndicator color={accentColor} />
-          </View>
+          <PerAppSkeleton />
         ) : rows.length === 0 ? (
           <View style={styles.centerFill}>
             <ThemedText type="default" style={styles.emptyText}>
@@ -474,6 +513,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
+  },
+  skeleton: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  skeletonList: {
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  // Line heights of the app name (20) and the stat lines (17).
+  skeletonName: {
+    height: 20,
+    justifyContent: 'center',
+  },
+  skeletonStats: {
+    height: 17,
+    alignItems: 'center',
+  },
+  skeletonStat: {
+    height: 9,
   },
   emptyText: {
     textAlign: 'center',

@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useConfirmModal } from '@/components/confirm-modal';
 import { PressDim } from '@/components/press-dim';
 import { PressScale } from '@/components/press-scale';
+import { Bone, SkeletonPulse } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrendChart } from '@/components/trend-chart';
@@ -254,6 +255,35 @@ function FilterChip({
         color={selected ? 'rgba(255, 255, 255, 0.8)' : colors.textSecondary}
       />
     </PressDim>
+  );
+}
+
+/** Same card sizes as the loaded screen, so nothing moves when the numbers arrive. */
+function HistorySkeleton() {
+  const { colors } = useAppTheme();
+  const { t } = useI18n();
+  const card = [styles.skeletonCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }];
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      style={styles.skeleton}>
+      <SkeletonPulse style={styles.skeletonChips}>
+        {[95, 140, 86].map((width) => (
+          <Bone key={width} style={[styles.skeletonChip, { width }]} />
+        ))}
+      </SkeletonPulse>
+      {/* Heights are those of the content: two usage cards, View App Usage, the trend card. */}
+      {[60, 60, 20, 196].map((height, index) => (
+        <View key={index} style={card}>
+          <SkeletonPulse style={{ height, justifyContent: 'space-between' }}>
+            <Bone style={{ width: '38%' }} />
+            {height > 20 && <Bone style={height > 60 ? { height: 140 } : { width: '60%', height: 28 }} />}
+          </SkeletonPulse>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -936,9 +966,7 @@ export default function HistoryScreen() {
               </PressScale>
             </ThemedView>
           ) : isLoading ? (
-            <View style={styles.centerFill}>
-              <ActivityIndicator color={accentColor} />
-            </View>
+            <HistorySkeleton />
           ) : availableDates.length === 0 ? (
             <ThemedView
               type="backgroundElement"
@@ -1300,10 +1328,22 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...CardShadow,
   },
-  centerFill: {
-    paddingVertical: Spacing.six,
-    alignItems: 'center',
-    justifyContent: 'center',
+  skeleton: {
+    gap: Spacing.three,
+  },
+  skeletonCard: {
+    borderRadius: Spacing.four,
+    borderWidth: 1,
+    padding: Spacing.four,
+    ...CardShadow,
+  },
+  skeletonChips: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  skeletonChip: {
+    height: 36,
+    borderRadius: Spacing.five,
   },
   permissionBody: {
     opacity: 0.85,

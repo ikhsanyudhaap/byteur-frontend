@@ -13,6 +13,7 @@ export const translations = {
       discard: 'Discard',
       keepEditing: 'Keep Editing',
       clearSearch: 'Clear search',
+      loading: 'Loading',
     },
     tabs: {
       home: 'Home',
@@ -165,6 +166,7 @@ export const translations = {
       discard: 'Buang',
       keepEditing: 'Lanjutkan Edit',
       clearSearch: 'Hapus pencarian',
+      loading: 'Memuat',
     },
     tabs: {
       home: 'Beranda',
