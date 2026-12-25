@@ -41,6 +41,8 @@
 // stock file for this exact animation name — without it, the reappearing screen draws over the
 // closing one during the pop, and the two screens' content visibly washes out at the midpoint
 // instead of cross-fading cleanly (confirmed root cause on CalcEI's own identical trial).
+// react-native-screens ships a second set in res/anim-v33, which Android 13 and newer picks over
+// res/anim. So both folders are written: with res/anim alone, those phones play the stock motion.
 // Takes effect in native builds (the EAS APK); Expo Go's native code is fixed, so it keeps the
 // stock speed.
 const { withDangerousMod } = require("expo/config-plugins");
@@ -48,6 +50,8 @@ const fs = require("fs");
 const path = require("path");
 
 const DURATION_MS = 250;
+
+const FOLDERS = ["anim", "anim-v33"];
 
 const HEADER = '<?xml version="1.0" encoding="utf-8"?>\n';
 const FILES = {
@@ -97,10 +101,12 @@ module.exports = function withFasterModalSlide(config) {
   return withDangerousMod(config, [
     "android",
     async (cfg) => {
-      const dir = path.join(cfg.modRequest.platformProjectRoot, "app", "src", "main", "res", "anim");
-      fs.mkdirSync(dir, { recursive: true });
-      for (const [name, xml] of Object.entries(FILES)) {
-        fs.writeFileSync(path.join(dir, name), xml);
+      for (const folder of FOLDERS) {
+        const dir = path.join(cfg.modRequest.platformProjectRoot, "app", "src", "main", "res", folder);
+        fs.mkdirSync(dir, { recursive: true });
+        for (const [name, xml] of Object.entries(FILES)) {
+          fs.writeFileSync(path.join(dir, name), xml);
+        }
       }
       return cfg;
     },
