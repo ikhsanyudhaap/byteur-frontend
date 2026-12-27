@@ -791,7 +791,7 @@ function ExportMenu({
             style={[styles.popupCard, { backgroundColor: colors.backgroundElement }]}
             onPress={(e) => e.stopPropagation()}>
             <View style={styles.exportHeader}>
-              <PopupTitle icon="download-outline" style={styles.exportHeaderTitle} numberOfLines={1}>
+              <PopupTitle icon="download-outline" style={styles.exportHeaderTitle}>
                 {t('history.exportTitle')} · {periodLabel}
               </PopupTitle>
               <PressDim

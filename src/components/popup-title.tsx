@@ -11,18 +11,17 @@ interface Props {
   icon: keyof typeof Ionicons.glyphMap;
   /** Defaults to the picked theme color. */
   iconColor?: string;
-  numberOfLines?: number;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }
 
 /** The title of every popup: an icon, then the text. */
-export function PopupTitle({ icon, iconColor, numberOfLines, style, children }: Props) {
+export function PopupTitle({ icon, iconColor, style, children }: Props) {
   const { colors, gradientColors } = useAppTheme();
   return (
     <View style={[styles.row, style]}>
       <Ionicons name={icon} size={20} color={iconColor ?? mixTowardText(gradientColors[0], colors.text)} />
-      <ThemedText type="smallBold" numberOfLines={numberOfLines} style={styles.text}>
+      <ThemedText type="smallBold" style={styles.text}>
         {children}
       </ThemedText>
     </View>
