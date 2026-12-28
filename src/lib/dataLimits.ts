@@ -96,6 +96,14 @@ async function tryClaimWarning(db: SQLiteDatabase, scope: string, cycleStart: st
   return result.changes > 0;
 }
 
+/** The billing cycle limits count from: its first day, and its range up to now. */
+export async function getCurrentCycle(): Promise<{ cycleStart: string; startMillis: number; endMillis: number }> {
+  const storedDay = await AsyncStorage.getItem(CYCLE_START_DAY_KEY);
+  const now = new Date();
+  const cycleStart = currentCycleStart(storedDay ? Number(storedDay) : DEFAULT_CYCLE_START_DAY, now);
+  return { cycleStart, startMillis: startOfLocalDay(parseDate(cycleStart)), endMillis: now.getTime() };
+}
+
 // The one shared check both the foreground path (Home, on focus) and the
 // background task call — a limit only ever gets checked here, in one place,
 // so there's no risk of the two paths drifting out of sync or double-
@@ -105,12 +113,7 @@ export async function checkAllDataLimits(db: SQLiteDatabase): Promise<void> {
   const limits = await getDataLimits(db);
   if (limits.length === 0) return;
 
-  const cycleStartDayStr = await AsyncStorage.getItem(CYCLE_START_DAY_KEY);
-  const cycleStartDay = cycleStartDayStr ? Number(cycleStartDayStr) : DEFAULT_CYCLE_START_DAY;
-  const now = new Date();
-  const cycleStart = currentCycleStart(cycleStartDay, now);
-  const cycleStartMillis = startOfLocalDay(parseDate(cycleStart));
-  const nowMillis = now.getTime();
+  const { cycleStart, startMillis: cycleStartMillis, endMillis: nowMillis } = await getCurrentCycle();
 
   const macroLimits = limits.filter((l) => l.scope === MOBILE_SCOPE || l.scope === WIFI_SCOPE);
   const appLimits = limits.filter((l) => l.scope !== MOBILE_SCOPE && l.scope !== WIFI_SCOPE);

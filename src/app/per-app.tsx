@@ -16,7 +16,6 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePerAppUsage, type FlagKind, type PerAppRow } from '@/hooks/usePerAppUsage';
 import { useTransitionDone } from '@/hooks/useTransitionDone';
 import { useI18n } from '@/i18n/I18nContext';
-import NetworkUsageReader from '@/modules/network-usage-reader';
 import type { SensitivePermission } from '@/modules/network-usage-reader';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
 import { formatBytes } from '@/utils/formatBytes';
@@ -221,7 +220,7 @@ const AppRow = memo(function AppRow({
     <PressDim
       onPress={() => {
         Haptics.selectionAsync();
-        NetworkUsageReader.openAppInfo(app.packageName);
+        router.push({ pathname: '/app-detail', params: { packageName: app.packageName, appLabel: app.appLabel } });
       }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

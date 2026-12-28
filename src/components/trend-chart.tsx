@@ -8,6 +8,8 @@ import type { TrendPoint } from '@/lib/historyDb';
 import { formatBytes } from '@/utils/formatBytes';
 
 const CHART_HEIGHT = 80;
+// Bars plus the row of day numbers under them.
+export const TREND_CHART_HEIGHT = CHART_HEIGHT + 20;
 // A true 0px bar for a genuinely zero-usage day is indistinguishable from
 // "no bar rendered at all" — a small floor height makes "zero, confirmed"
 // visually distinct from a missing/gap day, same reasoning m7's own spec
@@ -112,7 +114,7 @@ const styles = StyleSheet.create({
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: CHART_HEIGHT + 20,
+    height: TREND_CHART_HEIGHT,
     gap: 2,
   },
   barColumn: {

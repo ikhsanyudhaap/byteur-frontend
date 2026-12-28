@@ -23,7 +23,7 @@ import { Bone, SkeletonPulse } from '@/components/skeleton';
 import { TabHeader } from '@/components/tab-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { TrendChart } from '@/components/trend-chart';
+import { TrendCard, type TrendWindow } from '@/components/trend-card';
 import { UsageRow } from '@/components/usage-row';
 import { BottomTabInset, CardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
@@ -36,7 +36,6 @@ import { useUsageHistory } from '@/hooks/useUsageHistory';
 import { useI18n } from '@/i18n/I18nContext';
 import type { Locale } from '@/i18n/translations';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
-import { formatBytes } from '@/utils/formatBytes';
 import { formatDate, formatMonth, parseDate } from '@/lib/historyDb';
 import {
   buildExportFileName,
@@ -286,48 +285,6 @@ function HistorySkeleton() {
         </View>
       ))}
     </View>
-  );
-}
-
-// A plain two-way toggle (7/30 days), not a "tap to open a picker" chip —
-// deliberately its own component rather than reusing FilterChip, which
-// always renders a chevron-down signaling a popup will open. Nothing opens
-// here; the tap sets the window directly.
-function TrendToggleChip({
-  label,
-  selected,
-  accentColor,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  accentColor: string;
-  onPress: () => void;
-}) {
-  const { colors } = useAppTheme();
-  return (
-    <PressDim
-      onPress={() => {
-        Haptics.selectionAsync();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      hitSlop={{ top: 6, bottom: 6 }}
-      style={[
-        styles.filterChip,
-        {
-          backgroundColor: selected ? accentColor : colors.backgroundElement,
-          borderColor: selected ? accentColor : colors.border,
-        },
-      ]}>
-      <ThemedText
-        type="smallBold"
-        style={[styles.filterChipLabel, selected && styles.filterChipLabelSelected]}>
-        {label}
-      </ThemedText>
-    </PressDim>
   );
 }
 
@@ -869,9 +826,8 @@ export default function HistoryScreen() {
   const activeTotals = customActive ? rangeTotals : periodMode === 'day' ? selectedTotals : monthTotals;
   // m7: independent of the Day/Month/Custom filter above — always a fixed
   // trailing window ending today, not whatever period is currently selected.
-  const [trendWindow, setTrendWindow] = useState<7 | 30>(7);
+  const [trendWindow, setTrendWindow] = useState<TrendWindow>(7);
   const { points: trendPoints } = useDeviceUsageTrend(trendWindow, dataVersion);
-  const trendTotalBytes = trendPoints.reduce((sum, p) => sum + p.bytes, 0);
   // Oldest month with any recorded data — bounds the month-picker popup's
   // year navigation the same way the day picker's minimumDate bounds the
   // day view, so it's never possible to land on an empty month with no way
@@ -1079,37 +1035,7 @@ export default function HistoryScreen() {
                   than folded into the filtered UsageRows, since it answers
                   a different question ("is this climbing?" vs "what was
                   this period's total?"). */}
-              <View
-                style={[
-                  styles.trendCard,
-                  { backgroundColor: colors.backgroundElement, borderColor: colors.border },
-                ]}>
-                <View style={styles.trendHeader}>
-                  <ThemedText type="smallBold">{t('history.trend')}</ThemedText>
-                  <View style={styles.trendToggle}>
-                    <TrendToggleChip
-                      label={t('history.trend7Days')}
-                      selected={trendWindow === 7}
-                      accentColor={accentColor}
-                      onPress={() => setTrendWindow(7)}
-                    />
-                    <TrendToggleChip
-                      label={t('history.trend30Days')}
-                      selected={trendWindow === 30}
-                      accentColor={accentColor}
-                      onPress={() => setTrendWindow(30)}
-                    />
-                  </View>
-                </View>
-                <TrendChart
-                  data={trendPoints}
-                  accessibilityLabel={`${t(trendWindow === 7 ? 'history.trendSummary7' : 'history.trendSummary30')}, ${formatBytes(trendTotalBytes, locale)}`}
-                />
-                <ThemedText type="small" style={[styles.trendSummary, { color: colors.textSecondary }]}>
-                  {t(trendWindow === 7 ? 'history.trendSummary7' : 'history.trendSummary30')}:{' '}
-                  {formatBytes(trendTotalBytes, locale)}
-                </ThemedText>
-              </View>
+              <TrendCard points={trendPoints} days={trendWindow} onDaysChange={setTrendWindow} />
             </>
           )}
         </ScrollView>
@@ -1349,25 +1275,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.four,
     ...CardShadow,
-  },
-  trendCard: {
-    borderRadius: Spacing.four,
-    borderWidth: 1,
-    padding: Spacing.four,
-    gap: Spacing.three,
-    ...CardShadow,
-  },
-  trendHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  trendToggle: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  trendSummary: {
-    textAlign: 'center',
-    marginTop: Spacing.two,
   },
 });

@@ -3,12 +3,13 @@ import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useScrollToTop } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
-import { Linking, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useConfirmModal } from '@/components/confirm-modal';
+import { LimitInputRow } from '@/components/limit-input-row';
 import { LogoMark } from '@/components/logo-mark';
 import { PressDim } from '@/components/press-dim';
 import { TabHeader } from '@/components/tab-header';
@@ -29,10 +30,6 @@ import { CYCLE_START_DAY_MAX, CYCLE_START_DAY_MIN } from '@/lib/billingCycle';
 import { useI18n } from '@/i18n/I18nContext';
 import type { Locale } from '@/i18n/translations';
 import { darkenForContrast, mixTowardText } from '@/utils/color';
-import { localizeDecimal } from '@/utils/formatBytes';
-
-// Decimal, matching formatBytes' own 1000-based convention.
-const GB_BYTES = 1_000_000_000;
 
 const PRIVACY_POLICY_URL: Record<Locale, string> = {
   en: 'https://chatutuk.com/byteur/privacy',
@@ -195,85 +192,6 @@ function GradientSwatch({
         {label}
       </ThemedText>
     </PressDim>
-  );
-}
-
-// A blank/zero input means "no limit," not an error — avoids needing a
-// separate on/off switch component just for this one feature. Saves on
-// blur/submit, not on every keystroke, so typing "5" then "0" for "50"
-// doesn't briefly save a 5GB limit mid-type.
-function limitText(bytes: number, locale: Locale): string {
-  return localizeDecimal(String(bytes / GB_BYTES), locale);
-}
-
-function LimitInputRow({
-  label,
-  valueBytes,
-  onSave,
-}: {
-  label: string;
-  valueBytes: number | null;
-  onSave: (bytes: number | null) => void;
-}) {
-  const { t, locale } = useI18n();
-  const { colors } = useAppTheme();
-  const [text, setText] = useState(valueBytes !== null ? limitText(valueBytes, locale) : '');
-
-  const { confirm, modal: confirmModal } = useConfirmModal();
-
-  const commit = () => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      // Blank is the only case that clears a configured limit, so ask first;
-      // Cancel puts the saved value back. Nothing saved means nothing to clear.
-      if (valueBytes === null) return;
-      confirm({
-        icon: 'trash-outline',
-        title: t('limits.removeTitle'),
-        body: t('limits.removeBody'),
-        confirmLabel: t('limits.remove'),
-        cancelLabel: t('common.cancel'),
-        onConfirm: () => onSave(null),
-        onCancel: () => setText(limitText(valueBytes, locale)),
-      });
-      return;
-    }
-    // Indonesian keyboards type decimals with a comma ("5,5").
-    const parsed = Number(trimmed.replace(',', '.'));
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      // Malformed, not blank — e.g. a stray second decimal separator left
-      // mid-edit. Revert the display back to the last real stored value
-      // instead of silently deleting a configured limit (confirmed real
-      // bug: this used to treat any unparseable text the same as an
-      // intentional clear).
-      setText(valueBytes !== null ? limitText(valueBytes, locale) : '');
-      return;
-    }
-    onSave(Math.round(parsed * GB_BYTES));
-  };
-
-  return (
-    <View style={styles.limitRow}>
-      <ThemedText type="default" style={styles.limitLabel}>
-        {label}
-      </ThemedText>
-      <View style={[styles.limitInputBox, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          onEndEditing={commit}
-          placeholder={t('limits.limitPlaceholder')}
-          placeholderTextColor={colors.textSecondary}
-          keyboardType="decimal-pad"
-          accessibilityLabel={label}
-          style={[styles.limitInput, { color: colors.text }]}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          GB
-        </ThemedText>
-      </View>
-      {confirmModal}
-    </View>
   );
 }
 
@@ -686,31 +604,6 @@ const styles = StyleSheet.create({
   },
   linkLabel: {
     flex: 1,
-  },
-  limitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  limitLabel: {
-    flex: 1,
-  },
-  limitInputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    height: 36,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Spacing.two,
-    borderWidth: 1,
-    width: 110,
-  },
-  limitInput: {
-    flex: 1,
-    padding: 0,
-    fontSize: 14,
-    textAlign: 'right',
   },
   limitSubsection: {
     gap: Spacing.two,

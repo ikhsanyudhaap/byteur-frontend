@@ -313,9 +313,8 @@ export async function upsertDailyAppUsage(
   });
 }
 
-// Per-app trend — only has data for days App Usage was actually opened with
-// that app visible (see `upsertDailyAppUsage`'s own comment); a gap just
-// means the app wasn't checked that day, not that it used zero data.
+// Only has days App Usage was opened on, and a day may have been saved before it ended. So
+// appUsageTrend.ts asks Android first and uses this for days Android has nothing for.
 export async function getAppUsageTrend(
   db: SQLiteDatabase,
   packageName: string,

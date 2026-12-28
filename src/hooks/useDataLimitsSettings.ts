@@ -28,9 +28,8 @@ import { registerBackgroundCheckTask, unregisterBackgroundCheckTask } from '@/ta
 // digest frequency — all of it shares the one background task (see
 // backgroundCheckTask.ts's own comment on why), so every setter here that
 // changes whether *anything* needs background checking re-syncs that one
-// task's registration. Per-app (micro) limits aren't surfaced here yet —
-// see m8-data-limits-and-alerts.md's own Status note on what shipped this
-// round vs what's deferred.
+// task's registration. Per-app limits are set on each app's own screen, see
+// useAppDataLimit.ts.
 export function useDataLimitsSettings() {
   const db = useSQLiteContext();
   const [mobileLimitBytes, setMobileLimitBytes] = useState<number | null>(null);

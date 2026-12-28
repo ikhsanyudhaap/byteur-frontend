@@ -155,6 +155,7 @@ function RootStack() {
             outright; animation: 'default' sidesteps it entirely by using its own dedicated,
             fully-overridden file set instead. */}
         <Stack.Screen name="per-app" options={{ presentation: 'card', animation: 'default', contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="app-detail" options={{ presentation: 'card', animation: 'default', contentStyle: { backgroundColor: 'transparent' } }} />
       </Stack>
       </StackFadeIn>
     </RouterThemeProvider>
