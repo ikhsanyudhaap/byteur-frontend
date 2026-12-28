@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useScrollToTop } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Linking, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -33,6 +33,11 @@ import { localizeDecimal } from '@/utils/formatBytes';
 
 // Decimal, matching formatBytes' own 1000-based convention.
 const GB_BYTES = 1_000_000_000;
+
+const PRIVACY_POLICY_URL: Record<Locale, string> = {
+  en: 'https://chatutuk.com/byteur/privacy',
+  id: 'https://chatutuk.com/byteur/id/privacy',
+};
 
 function Chip({
   label,
@@ -306,6 +311,49 @@ function CycleDayStepper({ value, onChange }: { value: number; onChange: (day: n
   );
 }
 
+// Opens in the phone's browser: release builds block INTERNET, so ByteUR can't load the page itself.
+function PrivacyPolicyRow({ accentColor }: { accentColor: string }) {
+  const { t, locale } = useI18n();
+  const { colors } = useAppTheme();
+  const { confirm, modal: confirmModal } = useConfirmModal();
+
+  const open = async () => {
+    Haptics.selectionAsync();
+    const url = PRIVACY_POLICY_URL[locale];
+    try {
+      await Linking.openURL(url);
+    } catch {
+      // No browser on the phone: at least show the address.
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      confirm({
+        icon: 'alert-circle-outline',
+        title: t('settings.openPageFailedTitle'),
+        body: url,
+        confirmLabel: t('common.ok'),
+        tone: 'accent',
+      });
+    }
+  };
+
+  return (
+    <>
+      <PressDim
+        onPress={open}
+        accessibilityRole="link"
+        accessibilityLabel={t('settings.privacyPolicy')}
+        hitSlop={14}
+        style={styles.linkRow}>
+        <Ionicons name="shield-checkmark-outline" size={20} color={mixTowardText(accentColor, colors.text)} />
+        <ThemedText type="smallBold" style={styles.linkLabel}>
+          {t('settings.privacyPolicy')}
+        </ThemedText>
+        <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
+      </PressDim>
+      {confirmModal}
+    </>
+  );
+}
+
 export default function SettingsScreen() {
   // Tapping the already-active tab scrolls back to the top.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -479,6 +527,14 @@ export default function SettingsScreen() {
           </SectionCard>
 
           <ThemedText type="smallBold" style={styles.groupLabel}>
+            {t('settings.privacy')}
+          </ThemedText>
+
+          <SectionCard accentColor={accentColor}>
+            <PrivacyPolicyRow accentColor={accentColor} />
+          </SectionCard>
+
+          <ThemedText type="smallBold" style={styles.groupLabel}>
             {t('settings.about')}
           </ThemedText>
 
@@ -622,6 +678,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  linkLabel: {
+    flex: 1,
   },
   limitRow: {
     flexDirection: 'row',
