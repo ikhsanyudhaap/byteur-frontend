@@ -7,13 +7,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import android.util.Base64
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class NetworkUsageReaderModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -98,6 +105,12 @@ class NetworkUsageReaderModule : Module() {
     // following that convention.
     AsyncFunction("getSensitivePermissions") { packageName: String ->
       querySensitivePermissions(packageName)
+    }
+
+    // On Dispatchers.IO, not the queue every other AsyncFunction shares: a list asks for many icons
+    // at once, and a usage query must not wait behind them.
+    AsyncFunction("getAppIcon") Coroutine { packageName: String, sizePx: Int ->
+      withContext(Dispatchers.IO) { renderAppIcon(packageName, sizePx) }
     }
   }
 
@@ -194,6 +207,24 @@ class NetworkUsageReaderModule : Module() {
     }
 
     return SENSITIVE_PERMISSIONS.filter { (_, permissions) -> permissions.any { it in granted } }.keys.toList()
+  }
+
+  // The app's launcher icon as a PNG data URI, drawn at the size it is shown at. Null if the app is
+  // gone or its icon can't be drawn.
+  private fun renderAppIcon(packageName: String, sizePx: Int): String? {
+    val context = appContext.reactContext ?: return null
+    return try {
+      val icon = context.packageManager.getApplicationIcon(packageName)
+      val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+      icon.setBounds(0, 0, sizePx, sizePx)
+      icon.draw(Canvas(bitmap))
+      val png = ByteArrayOutputStream()
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
+      bitmap.recycle()
+      "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP)
+    } catch (e: Exception) {
+      null
+    }
   }
 
   private fun emptyTotals() = mapOf(

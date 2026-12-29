@@ -21,5 +21,6 @@ export function useAppUsageTrend(packageName: string, days: number) {
 
   // Until the new window arrives, the old one's bars don't belong under its label.
   const loading = result?.days !== days;
-  return { points: loading ? [] : result.points, loading };
+  // `opening`: nothing has arrived yet, as opposed to switching between 7 and 30 days.
+  return { points: loading ? [] : result.points, loading, opening: result === null };
 }

@@ -5,12 +5,13 @@ import { useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/components/app-icon';
 import { LimitInputRow } from '@/components/limit-input-row';
 import { PressDim } from '@/components/press-dim';
-import { Bone, SkeletonPulse } from '@/components/skeleton';
+import { Bone, BoneText, SkeletonPulse } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { TrendCard, type TrendWindow } from '@/components/trend-card';
+import { TrendCard, TrendCardSkeleton, type TrendWindow } from '@/components/trend-card';
 import { BottomTabInset, CardShadow, HeaderMinHeight, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useAppDataLimit } from '@/hooks/useAppDataLimit';
@@ -33,6 +34,9 @@ export default function AppDetailScreen() {
   const trend = useAppUsageTrend(packageName, days);
   const { limitBytes, usedBytes, loading, saveLimit } = useAppDataLimit(packageName);
   const transitionDone = useTransitionDone();
+  // Opening covers the whole page, also what doesn't wait for data. Switching 7/30 days later
+  // only covers the chart.
+  const opening = trend.opening || loading || !transitionDone;
 
   // The limit saves when its field loses focus, which leaving the screen doesn't wait for. So Back
   // ends the editing first, then leaves once the value is saved. If the field asks something
@@ -72,6 +76,7 @@ export default function AppDetailScreen() {
             style={styles.backButton}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </PressDim>
+          <AppIcon packageName={packageName} size={32} />
           <ThemedText type="title" numberOfLines={1} style={styles.title}>
             {appLabel}
           </ThemedText>
@@ -81,29 +86,18 @@ export default function AppDetailScreen() {
           contentContainerStyle={styles.content}
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}>
-          <TrendCard
-            points={trend.points}
-            days={days}
-            onDaysChange={setDays}
-            loading={trend.loading || !transitionDone}
-          />
+          {opening ? (
+            <AppDetailSkeleton />
+          ) : (
+            <>
+              <TrendCard
+                points={trend.points}
+                days={days}
+                onDaysChange={setDays}
+                loading={trend.loading}
+              />
 
-          <View style={[styles.card, cardColors]}>
-            {loading || !transitionDone ? (
-              <View accessible accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
-                <SkeletonPulse style={styles.limitSkeleton}>
-                  <View style={[styles.statRow, styles.skeletonField]}>
-                    <Bone style={styles.skeletonLabel} />
-                    <Bone style={styles.skeletonInput} />
-                  </View>
-                  <View style={[styles.statRow, styles.skeletonStat]}>
-                    <Bone style={styles.skeletonLabel} />
-                    <Bone style={styles.skeletonValue} />
-                  </View>
-                </SkeletonPulse>
-              </View>
-            ) : (
-              <>
+              <View style={[styles.card, cardColors]}>
                 <LimitInputRow
                   key={`${limitBytes}-${locale}`}
                   label={t('limits.mobileLimit')}
@@ -119,27 +113,61 @@ export default function AppDetailScreen() {
                     {formatBytes(usedBytes, locale)}
                   </ThemedText>
                 </View>
-              </>
-            )}
-          </View>
+              </View>
 
-          <PressDim
-            onPress={() => {
-              Haptics.selectionAsync();
-              NetworkUsageReader.openAppInfo(packageName);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t('perApp.appInfo')}
-            style={[styles.card, styles.linkRow, cardColors]}>
-            <Ionicons name="information-circle-outline" size={20} color={iconColor} />
-            <ThemedText type="smallBold" style={styles.statLabel}>
-              {t('perApp.appInfo')}
-            </ThemedText>
-            <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
-          </PressDim>
+              <PressDim
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  NetworkUsageReader.openAppInfo(packageName);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('perApp.appInfo')}
+                style={[styles.card, styles.linkRow, cardColors]}>
+                <Ionicons name="information-circle-outline" size={20} color={iconColor} />
+                <ThemedText type="smallBold" style={styles.statLabel}>
+                  {t('perApp.appInfo')}
+                </ThemedText>
+                <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
+              </PressDim>
+            </>
+          )}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+function AppDetailSkeleton() {
+  const { t } = useI18n();
+  const { colors } = useAppTheme();
+  const cardColors = { backgroundColor: colors.backgroundElement, borderColor: colors.border };
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      style={styles.skeleton}>
+      <TrendCardSkeleton />
+      <View style={[styles.card, cardColors]}>
+        <SkeletonPulse style={styles.limitSkeleton}>
+          <View style={styles.statRow}>
+            <BoneText>{t('limits.mobileLimit')}</BoneText>
+            <Bone style={styles.skeletonInput} />
+          </View>
+          <View style={styles.statRow}>
+            <BoneText type="small">{t('perApp.cycleUsage')}</BoneText>
+            <Bone style={styles.skeletonValue} />
+          </View>
+        </SkeletonPulse>
+      </View>
+      <View style={[styles.card, cardColors]}>
+        <SkeletonPulse style={styles.linkRow}>
+          <Bone style={styles.skeletonIcon} />
+          <BoneText type="smallBold">{t('perApp.appInfo')}</BoneText>
+          <Bone style={[styles.skeletonIcon, styles.skeletonEnd]} />
+        </SkeletonPulse>
+      </View>
+    </View>
   );
 }
 
@@ -208,15 +236,8 @@ const styles = StyleSheet.create({
   limitSkeleton: {
     gap: Spacing.three,
   },
-  // Heights of the limit field (36) and of the line under it (20).
-  skeletonField: {
-    height: 36,
-  },
-  skeletonStat: {
-    height: 20,
-  },
-  skeletonLabel: {
-    width: '45%',
+  skeleton: {
+    gap: Spacing.three,
   },
   skeletonInput: {
     width: 110,
@@ -224,5 +245,12 @@ const styles = StyleSheet.create({
   },
   skeletonValue: {
     width: 64,
+  },
+  skeletonIcon: {
+    width: 20,
+    height: 20,
+  },
+  skeletonEnd: {
+    marginLeft: 'auto',
   },
 });

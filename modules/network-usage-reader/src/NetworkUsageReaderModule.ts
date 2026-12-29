@@ -9,6 +9,8 @@ declare class NetworkUsageReaderModule extends NativeModule<{}> {
   getPerAppUsageForRange(startMillis: number, endMillis: number): Promise<PerAppUsage[]>;
   openAppInfo(packageName: string): void;
   getSensitivePermissions(packageName: string): Promise<SensitivePermission[]>;
+  /** The app's launcher icon as a PNG data URI, or null if it can't be read. */
+  getAppIcon(packageName: string, sizePx: number): Promise<string | null>;
 }
 
 type NetworkUsageReaderAPI = Pick<
@@ -19,6 +21,7 @@ type NetworkUsageReaderAPI = Pick<
   | 'getPerAppUsageForRange'
   | 'openAppInfo'
   | 'getSensitivePermissions'
+  | 'getAppIcon'
 >;
 
 // A dev-client/Expo Go binary built before this module was added doesn't
@@ -46,6 +49,9 @@ try {
     openAppInfo() {},
     async getSensitivePermissions() {
       return [];
+    },
+    async getAppIcon() {
+      return null;
     },
   };
 }

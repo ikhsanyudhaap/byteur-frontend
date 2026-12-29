@@ -23,6 +23,9 @@ class NetworkUsageReaderModule extends NativeModule<{}> {
   async getSensitivePermissions(): Promise<SensitivePermission[]> {
     return [];
   }
+  async getAppIcon(): Promise<string | null> {
+    return null;
+  }
 }
 
 export default registerWebModule(NetworkUsageReaderModule, 'NetworkUsageReaderModule');

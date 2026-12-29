@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { StyleSheet, View } from 'react-native';
 
 import { PressDim } from '@/components/press-dim';
-import { Bone, SkeletonPulse } from '@/components/skeleton';
+import { Bone, BoneText, SkeletonPulse } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { TrendChart, TREND_CHART_HEIGHT } from '@/components/trend-chart';
 import { CardShadow, Spacing } from '@/constants/theme';
@@ -95,10 +95,8 @@ export function TrendCard({
       </View>
       {loading ? (
         <View accessible accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
-          <SkeletonPulse style={styles.skeletonBars}>
-            {SKELETON_BARS.map((height, index) => (
-              <Bone key={index} style={[styles.skeletonBar, { height }]} />
-            ))}
+          <SkeletonPulse>
+            <SkeletonBars />
           </SkeletonPulse>
         </View>
       ) : (
@@ -107,6 +105,39 @@ export function TrendCard({
       <ThemedText type="small" style={[styles.trendSummary, { color: colors.textSecondary }]}>
         {summary}: {loading ? '…' : total}
       </ThemedText>
+    </View>
+  );
+}
+
+/** The whole card as a placeholder, for a screen that covers everything while it opens. */
+export function TrendCardSkeleton() {
+  const { t } = useI18n();
+  const { colors } = useAppTheme();
+  return (
+    <View style={[styles.trendCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+      <SkeletonPulse style={styles.skeletonCard}>
+        <View style={styles.trendHeader}>
+          <BoneText type="smallBold">{t('history.trend')}</BoneText>
+          <View style={styles.trendToggle}>
+            <Bone style={styles.skeletonChip} />
+            <Bone style={styles.skeletonChip} />
+          </View>
+        </View>
+        <SkeletonBars />
+        <View style={[styles.trendSummary, styles.skeletonSummary]}>
+          <BoneText type="small">{t('history.trendSummary7')}</BoneText>
+        </View>
+      </SkeletonPulse>
+    </View>
+  );
+}
+
+function SkeletonBars() {
+  return (
+    <View style={styles.skeletonBars}>
+      {SKELETON_BARS.map((height, index) => (
+        <Bone key={index} style={[styles.skeletonBar, { height }]} />
+      ))}
     </View>
   );
 }
@@ -140,6 +171,17 @@ const styles = StyleSheet.create({
   skeletonBar: {
     flex: 1,
     borderRadius: 2,
+  },
+  skeletonCard: {
+    gap: Spacing.three,
+  },
+  skeletonChip: {
+    width: 64,
+    height: 36,
+    borderRadius: Spacing.five,
+  },
+  skeletonSummary: {
+    alignItems: 'center',
   },
   trendCard: {
     borderRadius: Spacing.four,

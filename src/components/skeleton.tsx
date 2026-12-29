@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
+import { ThemedText, type ThemedTextProps } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 
@@ -24,9 +25,34 @@ export function Bone({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.bone, { backgroundColor: `${colors.textSecondary}2E` }, style]} />;
 }
 
+/** A bone the size of a known label: the real text is there but invisible, so it fits every language and text size. */
+export function BoneText({ children, type, style }: Pick<ThemedTextProps, 'children' | 'type' | 'style'>) {
+  return (
+    <View style={styles.boneText}>
+      <ThemedText type={type} style={[style, styles.invisible]}>
+        {children}
+      </ThemedText>
+      <View style={styles.boneTextBar}>
+        <Bone />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   bone: {
     height: 12,
     borderRadius: Spacing.two,
+  },
+  boneText: {
+    flexShrink: 1,
+  },
+  boneTextBar: {
+    position: 'absolute',
+    inset: 0,
+    justifyContent: 'center',
+  },
+  invisible: {
+    opacity: 0,
   },
 });

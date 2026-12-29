@@ -9,6 +9,7 @@ import { migrateHistoryDb } from '@/lib/historyDb';
 // The real screen, hooks and SQL, with a fake Android usage reader, notifications and router.
 
 let mockDb: SQLiteDatabase;
+let mockWait: Promise<void> | undefined;
 let mockGuard: { active: boolean; block: (o: { repeat: () => void }) => void };
 const mockReconcile = jest.fn(async () => {});
 const mockNotify = jest.fn(async (_label: string) => {});
@@ -30,7 +31,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('@/hooks/useTransitionDone', () => ({ useTransitionDone: () => true }));
-jest.mock('@/components/skeleton', () => ({ Bone: () => null, SkeletonPulse: () => null }));
+jest.mock('@/components/skeleton', () => ({ Bone: () => null, BoneText: () => null, SkeletonPulse: () => null }));
 jest.mock('@/tasks/backgroundCheckTask', () => ({ reconcileBackgroundCheckTask: () => mockReconcile() }));
 jest.mock('@/lib/notifications', () => ({
   requestNotificationPermission: async () => true,
@@ -39,7 +40,7 @@ jest.mock('@/lib/notifications', () => ({
 jest.mock('@/modules/network-usage-reader', () => ({
   __esModule: true,
   default: {
-    getPerAppUsageForRange: async () => [
+    getPerAppUsageForRange: async () => (await mockWait, [
       {
         packageName: 'com.whatsapp',
         appLabel: 'WhatsApp',
@@ -48,7 +49,7 @@ jest.mock('@/modules/network-usage-reader', () => ({
         wifiForegroundBytes: 7_000_000_000,
         wifiBackgroundBytes: 0,
       },
-    ],
+    ]),
     openAppInfo: (name: string) => mockOpenAppInfo(name),
   },
 }));
@@ -76,6 +77,7 @@ async function open(limitBytes?: number) {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockWait = undefined;
   const { DatabaseSync } = jest.requireActual('node:sqlite');
   const memory = new DatabaseSync(':memory:');
   mockDb = {
@@ -91,6 +93,31 @@ test('shows only mobile data for the billing cycle, and opens App Info', async (
   expect(screen.getByText('2.5 GB')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('App Info'));
   expect(mockOpenAppInfo).toHaveBeenCalledWith('com.whatsapp');
+});
+
+test('opening covers the whole page, switching to 30 days only the chart', async () => {
+  // Android answers late, so the moment in between can be seen.
+  let answer = () => {};
+  const holdAnswer = () => { mockWait = new Promise<void>((resolve) => { answer = resolve; }); };
+
+  holdAnswer();
+  await render(<AppDetailScreen />);
+  expect(screen.getByLabelText('Loading')).toBeTruthy();
+  expect(screen.queryByText('30 Days')).toBeNull();
+  expect(screen.queryByLabelText('App Info')).toBeNull();
+  await act(async () => answer());
+  await settle();
+  expect(screen.queryByLabelText('Loading')).toBeNull();
+  expect(screen.getByLabelText('App Info')).toBeTruthy();
+
+  holdAnswer();
+  await fireEvent.press(screen.getByText('30 Days'));
+  expect(screen.getByLabelText('Loading')).toBeTruthy();
+  expect(screen.getByLabelText('App Info')).toBeTruthy();
+  expect(field()).toBeTruthy();
+  await act(async () => answer());
+  await settle();
+  expect(screen.queryByLabelText('Loading')).toBeNull();
 });
 
 test('a limit already passed is saved for this app and alerts once', async () => {

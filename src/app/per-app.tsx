@@ -5,6 +5,7 @@ import { memo, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/components/app-icon';
 import { PopupTitle } from '@/components/popup-title';
 import { PressDim } from '@/components/press-dim';
 import { Bone, SkeletonPulse } from '@/components/skeleton';
@@ -226,6 +227,7 @@ const AppRow = memo(function AppRow({
       accessibilityLabel={accessibilityLabel}
       style={styles.row}>
       <View style={styles.rowHeader}>
+        <AppIcon packageName={app.packageName} size={24} />
         <ThemedText type="smallBold" numberOfLines={1} style={styles.rowLabel}>
           {app.appLabel}
         </ThemedText>
@@ -333,6 +335,7 @@ function PerAppSkeleton() {
         {SKELETON_ROWS.map((row) => (
           <View key={row} style={styles.row}>
             <View style={styles.skeletonName}>
+              <Bone style={styles.skeletonIcon} />
               <Bone style={{ width: row % 2 === 0 ? '45%' : '32%' }} />
             </View>
             {[0, 1].map((line) => (
@@ -526,10 +529,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
-  // Line heights of the app name (20) and the stat lines (17).
+  // Heights of the app icon (24) and the stat lines (17).
   skeletonName: {
-    height: 20,
-    justifyContent: 'center',
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  skeletonIcon: {
+    width: 24,
+    height: 24,
   },
   skeletonStats: {
     height: 17,
